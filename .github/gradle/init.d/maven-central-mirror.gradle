@@ -1,0 +1,23 @@
+// Gradle init script: send Maven Central requests to Google's mirror instead,
+// to avoid Maven Central's 429 rate limits on shared CI runner IPs.
+// Mounted into the buildozer container at /home/user/.gradle/init.d/.
+def central = "https://repo.maven.apache.org/maven2"
+def mirror = "https://maven-central.storage-download.googleapis.com/maven2/"
+
+def redirect = { RepositoryHandler repos ->
+    repos.withType(MavenArtifactRepository).configureEach { repo ->
+        if (repo.url.toString().startsWith(central)) {
+            repo.url = mirror
+        }
+    }
+}
+
+beforeSettings { settings ->
+    redirect(settings.pluginManagement.repositories)
+    redirect(settings.dependencyResolutionManagement.repositories)
+}
+
+allprojects {
+    redirect(buildscript.repositories)
+    redirect(repositories)
+}
