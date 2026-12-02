@@ -2,8 +2,7 @@ import json
 import unittest
 
 from network_puzzles import device, session, ui
-
-from . import PUZZLES_DIR
+from network_puzzles.vars import PUZZLES_DIR
 
 
 class TestDeviceProperties(unittest.TestCase):

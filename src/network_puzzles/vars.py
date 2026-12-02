@@ -38,6 +38,8 @@ match INSTALL_TYPE:
 if "NETWORKPUZZLES_DATA_DIR" in os.environ:
     DATA_DIR = Path(os.getenv("NETWORKPUZZLES_DATA_DIR"))
 
+PUZZLES_DIR = DATA_DIR / "resources/puzzles"
+
 # Set USER DATA DIR.
 # Try to match Kivy's own implementation; but the var is needed before App is
 # initialized, so we determine it here explicitly.
