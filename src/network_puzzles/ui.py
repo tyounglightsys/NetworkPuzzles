@@ -107,11 +107,11 @@ class UI:
 
     def all_devices(self):
         """return a list of all the devices - good for iterating"""
-        return [d for d in self.puzzle.devices]
+        return list(self.puzzle.devices)
 
     def all_links(self):
         """return a list of all the links - good for iterating"""
-        return [k for k in self.puzzle.links]
+        return list(self.puzzle.links)
 
     def all_tests(self):
         """return a list of all tests in the current puzzle"""

@@ -242,10 +242,7 @@ class PuzzleLayout(RelativeLayout):
         first_index = None
         for w in self.links:
             idx = self.children.index(w)
-            if first_index is None:
-                first_index = idx
-            else:
-                first_index = min((idx, first_index))
+            first_index = idx if first_index is None else min((idx, first_index))
         return first_index
 
     def get_min_link_index(self):
@@ -346,8 +343,7 @@ class PuzzleLayout(RelativeLayout):
                     if len(touch.grab_list) == 0:
                         self.chosen_pos = self.to_widget(*touch.pos)
                     return True
-                elif hasattr(self, "chosen_device"):
-                    if len(touch.grab_list) == 0:
+                elif hasattr(self, "chosen_device") and len(touch.grab_list) == 0:
                         # User clicked on empty space while choosing device;
                         # cancel addition of new link (the only reason for
                         # device selection).

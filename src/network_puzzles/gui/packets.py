@@ -85,7 +85,7 @@ class PacketManager:
 
         # Remove expired packets.
         for p in self.gui_packets:
-            if p.base.hash_id not in [h for h in self.packet_ids]:
+            if p.base.hash_id not in list(self.packet_ids):
                 self.app.root.ids.layout.remove_widget(p)
 
         # Add or update packets in layout.

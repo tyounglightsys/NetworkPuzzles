@@ -33,12 +33,14 @@ class TestPackets(unittest.TestCase):
             self.app.puzzle.process_packets(2)
             for p in self.app.puzzle.packets:
                 # If packet source_ip is in src dev IPs, consider the ping started.
-                if str(p.source_ip).split("/")[0] in src_ips:
-                    if not ping_started and p.status == "good":
+                if str(p.source_ip).split("/")[0] in src_ips and (
+                    not ping_started and p.status == "good"
+                ):
                         ping_started = True
                 # If packet source_ip is in dst dev IPs, consider the response started.
-                if str(p.source_ip).split("/")[0] in dst_ips:
-                    if not response_started and p.status == "good":
+                if str(p.source_ip).split("/")[0] in dst_ips and (
+                    not response_started and p.status == "good"
+                ):
                         response_started = True
         self.assertTrue(ping_started)
         self.assertTrue(response_started)

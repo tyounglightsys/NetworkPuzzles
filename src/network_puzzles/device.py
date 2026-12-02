@@ -1693,7 +1693,7 @@ class Device(ItemBase):
             raise TypeError(f"packet arg should be `packet.Packet' not '{type(pkt)}'")
 
         tnic = nic
-        if nic.type == "port" or nic.type == "wport":
+        if nic.type in {"port", "wport"}:
             # We want to grab stuff from the management interface
             tnic = Nic(self.nic_from_name("management_interface0"))
             logging.debug(f"The nic is now {nic.name}")
@@ -1872,10 +1872,7 @@ class Device(ItemBase):
                 )
 
             # If we are an originating packet, check firewall.  A reply gets allowed.
-            if (
-                pkt.packettype == "traceroute-response"
-                or pkt.packettype == "ping-response"
-            ):
+            if pkt.packettype in {"traceroute-response", "ping-response"}:
                 return True
 
             # This works for originating packets
@@ -1948,7 +1945,7 @@ class Device(ItemBase):
                 )
                 # We have a network wire connected to the NIC.  Send the packet out
                 # if it is a switch-port, then we check first if we know where the packet goes - undone
-                if onlyport == "" or onlyport == device_nic.name:
+                if onlyport in {"", device_nic.name}:
                     tpacket = packet.Packet(deepcopy(pkt.json))
                     # Update location to outgoing link.
                     tpacket.packet_location = connected_link.get("hostname")
@@ -2104,10 +2101,7 @@ def ping(src, dest):
         src:srcDevice (also works with a hostname)
         dest:dstDevice (also works with a hostname)
     """
-    if isinstance(src, Device):
-        src_obj = src
-    else:
-        src_obj = Device(src)
+    src_obj = src if isinstance(src, Device) else Device(src)
     nPacket = src_obj.create_packet(dest, "ping")
     if nPacket is None:
         # The problem should have been logged and the user informed in the
@@ -2124,15 +2118,8 @@ def traceroute(src, dest, newTTL=1):
         src:srcDevice (also works with a hostname)
         dest:dstDevice (also works with a hostname)
     """
-    if isinstance(src, Device):
-        src_obj = src
-    else:
-        src_obj = Device(src)
-
-    if isinstance(dest, Device):
-        dest_obj = dest
-    else:
-        dest_obj = Device(dest)
+    src_obj = src if isinstance(src, Device) else Device(src)
+    dest_obj = dest if isinstance(dest, Device) else Device(dest)
 
     nPacket = src_obj.create_packet(dest_obj.json, "traceroute-request")
     nPacket.ttl = newTTL  # This is the secret to the traceroute.

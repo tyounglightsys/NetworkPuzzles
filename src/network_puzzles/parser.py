@@ -1,5 +1,6 @@
 # This file will be the main parser.  We will pass commands to the puzzle through this.
 # Most interaction with the puzzle, making changes or doing actions, will go through this
+import contextlib
 import copy
 import ipaddress
 import logging
@@ -18,14 +19,12 @@ class Parser:
         pattern = None
         if len(args) > 0:
             pattern = args[0]
-            try:
+            with contextlib.suppress(ValueError):
                 # If it is just a number, look for that level. int(pattern)
-                # throws a ValueError Exception if it fails, so we catch
-                # that specific exception below.
+                # throws a ValueError Exception if it fails, so we suppress
+                # that specific exception.
                 pattern = "Level" + str(int(pattern))
-            except ValueError:
-                # otherwise, leave the pattern alone
-                pass
+
             if not pattern.startswith(".*"):
                 pattern = r".*" + pattern
             if not pattern.endswith(".*"):
@@ -506,12 +505,12 @@ class Parser:
         if len(args) == 0:
             # Just the show command.  List all the devices
             session.print(session.puzzle.json.get("name"))
-            devicelist = [d for d in session.puzzle.devices]
+            devicelist = list(session.puzzle.devices)
             if len(devicelist) > 0:
                 session.print("----devices----")
             for one in devicelist:
                 session.print(one["hostname"])
-            linklist = [k for k in session.puzzle.links]
+            linklist = list(session.puzzle.links)
             if len(linklist) > 0:
                 session.print("----links----")
             for one in linklist:
@@ -728,20 +727,21 @@ class Parser:
                 )
                 return False
             # We specify a nic.  Should be wlan
-            if tnic.type == "vpn" or tnic.type == "wlan" or tnic.type == "wport":
+            if tnic.type in {"vpn", "wlan", "wport"}:
                 tnic.encryption_key = newkey
         else:
             # We are setting the encryption on a WAP, hopefully
             didsomething = False
             for onenic in dev_obj.nics_data:
                 tnic = nic.Nic(onenic)
-                if tnic.type == "wport" or tnic.type == "wlan":
+                if tnic.type in {"wport", "wlan"}:
                     tnic.encryption_key = newkey
                     didsomething = True
             if didsomething:
                 session.print(f"Key on {dev_obj.hostname} set to {newkey}")
 
     def set_ssid(self, dev_obj: device.Device, nicname, newssid):
+        valid_types = {"wport", "wlan"}
         # set encryption, used on VPNs and wireless links
         if dev_obj is None:
             return False
@@ -756,14 +756,14 @@ class Parser:
                     "Cannot change the ssid on this nic.  Puzzle has it locked."
                 )
                 return False
-            if tnic.type == "wport" or tnic.type == "wlan":
+            if tnic.type in valid_types:
                 tnic.ssid = newssid
         else:
             # We are setting the encryption on a WAP, hopefully
             didsomething = False
             for onenic in dev_obj.nics_data:
                 tnic = nic.Nic(onenic)
-                if tnic.type == "wport" or tnic.type == "wlan":
+                if tnic.type in valid_types:
                     tnic.ssid = newssid
                     didsomething = True
             if didsomething:

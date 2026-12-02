@@ -16,7 +16,7 @@ class TestLinkProperties(unittest.TestCase):
 
     def test_link_ct(self):
         self.assertEqual(
-            len(self.data.get("link")), len([k for k in self.app.puzzle.links])
+            len(self.data.get("link")), len(list(self.app.puzzle.links))
         )
 
     def test_dest(self):
@@ -25,7 +25,7 @@ class TestLinkProperties(unittest.TestCase):
             self.assertTrue(data_k.get("DstNic").get("hostname") in dests)
 
     def test_distance(self):
-        test_link = link.Link(list(self.app.puzzle.links)[0])
+        test_link = link.Link(next(iter(self.app.puzzle.links)))
         self.assertTrue(isinstance(test_link.distance, float))
         self.assertTrue(test_link.distance > 0)
 

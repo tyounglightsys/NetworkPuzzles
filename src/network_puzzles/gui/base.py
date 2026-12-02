@@ -160,10 +160,7 @@ def get_effective_size(size):
 
 
 def get_layout_height(layout) -> int:
-    if isinstance(layout.spacing, int):
-        spacing = layout.spacing
-    else:
-        spacing = layout.spacing[1]
+    spacing = layout.spacing if isinstance(layout.spacing, int) else layout.spacing[1]
     h_padding = layout.padding[1] + layout.padding[3]
     h_widgets = sum(c.height for c in layout.children)
     h_widgets_padding = sum(
@@ -183,7 +180,7 @@ def hide_widget(wid, do_hide=True):
         wid.opacity = 0
 
 
-def location_to_pos(location: iter, size) -> tuple:
+def location_to_pos(location: tuple | list, size) -> tuple:
     """Converts EduNetworkBuilder's location coords to relative layout's position."""
     if len(location) != 2:
         raise ValueError(f"GUI: location length != 2: {location}")
@@ -203,7 +200,7 @@ def location_to_pos(location: iter, size) -> tuple:
     return pos
 
 
-def location_to_rel_pos(location: iter, size) -> tuple:
+def location_to_rel_pos(location: tuple | list, size) -> tuple:
     if len(location) != 2:
         raise ValueError(f"Base: location length != 2: {location}")
     pos = location_to_pos(location, size)
