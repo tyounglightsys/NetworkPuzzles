@@ -15,7 +15,7 @@ from network_puzzles import device, messages, packet, session
 from network_puzzles.core import ItemBase, conform_json_values
 from network_puzzles.nic import Nic
 from network_puzzles.shape import Shape
-from network_puzzles.vars import DATA_DIR
+from network_puzzles.vars import PUZZLES_DIR
 
 ItemType = Literal["link", "device", "nettest", "packet", "shape"]
 
@@ -1103,72 +1103,70 @@ def matches_filter(name: str, pattern: str | None) -> bool:
     return bool(re.match(pattern, name, re.IGNORECASE))
 
 
-def sort_session_puzzles():
-    session.puzzlelist.sort(
-        key=lambda x: (
-            Version(x["EduNetworkBuilder"]["Network"]["level"]),
-            Version(x["EduNetworkBuilder"]["Network"]["sortorder"]),
-        )
-    )
-
-
 def filter_items(items: list, pattern: str | None, json_files: bool = False) -> list:
     filtered_items = []
     for item in items:
-        if not json_files:
-            name = item["EduNetworkBuilder"]["Network"]["name"]
-        else:
-            name = re.sub(r"\.json", "", item)
+        name = item["EduNetworkBuilder"]["Network"]["name"] if not json_files else item
         if matches_filter(name, pattern):
             filtered_items.append(name)
     return filtered_items
 
 
-def listPuzzlesFromDisk(regex_pattern: str | None = None):
-    dir = DATA_DIR / "resources" / "puzzles"
-    puzzle_names = [f.name for f in dir.iterdir() if f.is_file()]
-    return filter_items(puzzle_names, regex_pattern, json_files=True)
+def puzzle_file_paths() -> list:
+    return [f for f in PUZZLES_DIR.iterdir() if f.is_file() and f.name.startswith("Level")]
+
+
+def puzzle_choice_data() -> list:
+    if len(session.puzzlelist) == 0:
+        choices = []
+        for p in puzzle_file_paths():
+            d = read_json_file(p)
+            if d is None:
+                continue
+            net = d["EduNetworkBuilder"]["Network"]
+            choices.append(
+                {
+                    "title": get_puzzle_text(net)[0],
+                    "level": net["level"],
+                    "name": p.stem,
+                    "sortorder": net["sortorder"],
+                }
+            )
+        choices.sort(
+            key=lambda x: (
+                Version(x.get("level")),
+                Version(x.get("sortorder")),
+            )
+        )
+        session.puzzlelist = choices
+    return session.puzzlelist
 
 
 def listPuzzles(regex_pattern: str | None = None):
-    if len(session.puzzlelist) == 0:
-        readPuzzle()
-    sort_session_puzzles()
-    return filter_items(session.puzzlelist, regex_pattern)
+    file_names = [c.get("name") for c in puzzle_choice_data()]
+    return filter_items(file_names, regex_pattern, json_files=True)
 
 
-def readPuzzle():
-    """Read in the puzzles from the various .json files"""
-    if len(session.puzzlelist) == 0:
-        allfiles = listPuzzlesFromDisk("Level.*")
-        puzzles_dir = DATA_DIR / "resources" / "puzzles"
-        for one in allfiles:
-            # We stripped off the ".json" from the name, so we need to add it back
-            file_path = str(puzzles_dir / f"{one}.json")
-            oneentry = read_json_file(file_path)
-            if oneentry is not None:
-                oneentry["EduNetworkBuilder"]["Network"]["name"] = one
-                session.puzzlelist.append(oneentry)
-            # print("loading: " + one)
-        sort_session_puzzles()
-        # get rid of undo history; it would not apply to the new puzzle
-        session.undolist = []
-        # get rid of redo history; it would not apply to the new puzzle
-        session.redolist = []
+def get_puzzle(file_stem: str) -> dict | None:
+    json_data = read_json_file(PUZZLES_DIR / f"{file_stem}.json")
+    if json_data is None:
+        return None
+    net = json_data["EduNetworkBuilder"]["Network"]
+    # Insert the file stem name into data.
+    net["name"] = file_stem
+    return net
 
 
-def choosePuzzleFromName(what: str):
+def choosePuzzleFromName(name: str):
     """
     Choose a puzzle using the puzzle name.
     Args:
-        what: string - The puzzle name, matching case and everything, of the puzzle we want to select
+        name: string - The puzzle name, matching case and everything, of the puzzle we want to select
     """
-    readPuzzle()
-    # print ("Length of puzzleslist: " + str(len(puzzlelist)))
-
-    for one in session.puzzlelist:
-        if one["EduNetworkBuilder"]["Network"]["name"] == what:
-            return copy.deepcopy(one["EduNetworkBuilder"]["Network"])
+    
+    for c in puzzle_choice_data():
+        if name == c["name"]:
+            return get_puzzle(name)
 
 
 def choosePuzzle(what, filter=None):
@@ -1179,7 +1177,6 @@ def choosePuzzle(what, filter=None):
         what: str - use choosePuzzleFromName
         filter: str - this is a filter to use.  For example ".*DHCP.*".  Then the int would apply to the index in the filtered list
     """
-    readPuzzle()
     if filter is not None:
         # We have a filter.  We need to try to look up the item from the filtered list
         # Strip matched start and end quotes. If unmatched, the quotes are
@@ -1193,17 +1190,17 @@ def choosePuzzle(what, filter=None):
             with contextlib.suppress(ValueError):
                 what = filteredList[int(what)]
 
-    if isinstance(what, int):
-        puz = copy.deepcopy(session.puzzlelist[what]["EduNetworkBuilder"]["Network"])
-    else:
-        try:
-            # if the int(what) fails, we treat it as a name
-            puz = copy.deepcopy(
-                session.puzzlelist[int(what)]["EduNetworkBuilder"]["Network"]
-            )
-        except ValueError:
-            puz = choosePuzzleFromName(what)
+    try:
+        # if the int(what) fails, we treat it as a name
+        name = puzzle_choice_data()[int(what)]["name"]
+    except ValueError:
+        name = what
+    puz = get_puzzle(name)
     if puz is not None:
+        # Get rid of undo/redo history; they would not apply to the new puzzle
+        session.undolist = []
+        session.redolist = []
+        # Load puzzle.
         session.print("Loaded: " + puz["name"])
         session.puzzle = Puzzle(puz)
         session.puzzle.set_all_device_nic_macs()
