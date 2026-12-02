@@ -57,6 +57,7 @@ logging.basicConfig(
     level=log_level,
     format="%(levelname)s:%(filename)s:%(lineno)s:%(message)s",
 )
+logging.getLogger().setLevel(log_level)
 
 logging.debug(f"App: {log_level=}")
 logging.debug(f"App: {sys.argv=}")

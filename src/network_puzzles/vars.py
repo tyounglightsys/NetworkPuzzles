@@ -7,6 +7,8 @@ from pathlib import Path
 APP_TITLE = "NetworkPuzzles"
 APP_MODULE = "network_puzzles"
 os.environ["KIVY_DESKTOP_PATH_ID"] = APP_TITLE
+os.environ["KIVY_NO_ARGS"] = "1"  # let our argparse handle sys.argv, not Kivy
+
 
 # Ref: https://kivy.org/doc/stable/api-kivy.utils.html#kivy.utils.platform
 # 'win', 'linux', 'android', 'macosx', 'ios' or 'unknown'

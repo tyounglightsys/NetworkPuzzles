@@ -4,7 +4,6 @@ Review of processing inefficiencies in NetworkPuzzles, ranked by impact.
 
 ## Measurements
 
-- Loading all 102 puzzles (`puzzle.readPuzzle()`): **~0.3 s, ~18 MB** (tracemalloc).
 - CLI profile of the largest solution (`tests/solutions/Level3_GrandCentralStation`):
   - `copy.deepcopy` was the top cost (~230k calls).
   - **~10,600 LogRecords** were created even though nothing was printed.
@@ -37,23 +36,7 @@ matters while packets are moving or a command runs. Memory use is modest.
   tick when the last packet finishes.
 - Better still, start the interval when packets appear and cancel it when none are left.
 
-### 2. Debug logging is never filtered (bug)
-
-- Kivy attaches its handler to the root logger before
-  `src/network_puzzles/__init__.py` calls `logging.basicConfig(level=...)`. Because a handler
-  is already there, `basicConfig` does nothing.
-- The root logger's effective level is `0` (NOTSET). So every `logging.debug(f"...")` builds
-  its string and creates a LogRecord, even when nothing is printed.
-- Most of these come from per-packet debug lines in `Puzzle.process_packets`.
-- The `--verbose` and `--debug` flags don't really control anything either.
-
-**Fix:**
-- Add `logging.getLogger().setLevel(log_level)` after `basicConfig`.
-- Use %-style arguments (`logging.debug("x=%s", x)`) instead of f-strings, which skips
-  building the string for messages that are filtered out. Ruff rule `G004` finds the f-string
-  ones.
-
-### 3. `globalArpLookup` rebuilds the whole MAC table on every lookup
+### 2. `globalArpLookup` rebuilds the whole MAC table on every lookup
 
 - `globalArpLookup()` in `src/network_puzzles/device.py` calls `buildGlobalMACList()` every
   time. That wraps every device in a `Device` object and parses its IPs.
@@ -64,7 +47,7 @@ matters while packets are moving or a command runs. Memory use is modest.
 **Fix:** Keep a dirty flag. Set it on puzzle load and on IP or NIC changes, and rebuild the
 table only when the flag is set.
 
-### 4. Each tick, each packet redoes the same lookups
+### 3. Each tick, each packet redoes the same lookups
 
 - `Packet.get_current_link()` does a linear search by name and builds a new `Link`. The
   endpoint lookups then rebuild `Nic` and `Device` objects.
@@ -77,7 +60,7 @@ table only when the flag is set.
 - Keep dicts from `hostname` and `uniqueidentifier` to items, rebuilt when devices or links
   are added or removed. Use them instead of `_item_by_attrib` searches in hot paths.
 
-### 5. The whole puzzle is deep-copied on every command (memory and CPU)
+### 4. The whole puzzle is deep-copied on every command (memory and CPU)
 
 - `Parser.parse()` in `src/network_puzzles/parser.py` deep-copies `session.puzzle.json` for
   every user command, including read-only ones like `show`, `help` and `ping`.
@@ -89,7 +72,7 @@ table only when the flag is set.
 - Only store an undo copy for commands that change the puzzle.
 - Cap the history, e.g. `collections.deque(maxlen=50)`.
 
-### 6. GUI packet drawing (minor)
+### 5. GUI packet drawing (minor)
 
 `PacketManager.update_packets()` in `src/network_puzzles/gui/packets.py` has three small
 inefficiencies:
@@ -103,30 +86,20 @@ It's fine for a few packets and noticeable in storms.
 **Fix:** Keep packet widgets in a dict by `hash_id`, and only re-add a widget when its draw
 index actually changes.
 
-### 7. Window resizing redraws the whole puzzle on every resize event
+### 6. Window resizing redraws the whole puzzle on every resize event
 
 `Window.bind(on_resize=self.draw_puzzle)` fires many times during a drag-resize.
 
 **Fix:** Wrap it so it redraws once after the resizing stops:
 `Clock.create_trigger(self.draw_puzzle, 0.1)`.
 
-### 8. Startup (low priority)
-
-- All 102 puzzle files are fully parsed and kept in memory (`session.puzzlelist`) just to
-  show the list.
-- It's fine on desktop.
-
-**Fix (if Android startup feels slow):** Read only the list fields (name, level, sortorder,
-title) at startup, and load a full puzzle file when it's chosen.
-
 ## Suggested order
 
-1. **#2**: it's one line and makes the other timings honest.
-2. **#1**: the biggest win for idle CPU and battery.
-3. **#3** and **#5**.
-4. Profile again with the CLI command above, and profile the GUI with a storm puzzle such as
+1. **#1**: the biggest win for idle CPU and battery.
+2. **#2** and **#4**.
+3. Profile again with the CLI command above, and profile the GUI with a storm puzzle such as
    `Level0_NetworkLoop`.
-5. **#4**, **#6**, **#7**, **#8** as needed.
+4. **#3**, **#5**, **#6** as needed.
 
 ## How to Run This Analysis
 

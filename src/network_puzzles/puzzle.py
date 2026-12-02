@@ -578,8 +578,14 @@ class Puzzle(ItemBase):
         # logging.debug("Packet: Starting packetlist loop.")
         for pkt in self.packets:
             logging.debug(
-                f"Packet: {pkt.packettype} on {pkt.packet_location} @{pkt.distance}; {pkt.source_ip} -> {pkt.destination_ip}"
+                "Packet: %s on %s @%s; %s -> %s",
+                pkt.packettype,
+                pkt.packet_location,
+                pkt.distance,
+                pkt.source_ip,
+                pkt.destination_ip,
             )
+
             counter = counter + 1
             if pkt.status == "tunneled":
                 # These packets are being tunneled and are a payload in a VPN.  For now, we skip processing them
