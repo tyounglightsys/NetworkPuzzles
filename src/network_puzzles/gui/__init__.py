@@ -370,11 +370,10 @@ class NetworkPuzzlesApp(App):
         self.ui.process_packets(self.packet_progress_rate)
 
         # Update packets.
-        self.packetmgr.update_packets()
-
-        # Update other GUI elements that depend on completed pings.
-        self.check_puzzle()
-        self.update_help()
+        if self.packetmgr.update_packets():
+            # Update other GUI elements that depend on completed pings.
+            self.check_puzzle()
+            self.update_help()
 
     def _test(self, *args, **kwargs):
         raise NotImplementedError

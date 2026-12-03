@@ -19,24 +19,7 @@ matters while packets are moving or a command runs. Memory use is modest.
 
 ## Findings
 
-### 1. The packet timer does full work while idle (CPU and battery, worst on Android)
-
-- `Clock.schedule_interval(self._update_packets, ...)` in
-  `src/network_puzzles/gui/__init__.py` (in `__init__`) runs **50 times a second on desktop
-  and 25 on mobile**, whether or not anything is happening.
-- Every tick calls `check_puzzle()` and `update_help()`. Between them they:
-  - loop over every test,
-  - remove and re-add the `HelpHighlight` widgets,
-  - rebuild the tooltip text for every device.
-- Changing widgets makes Kivy redo layout and redraw.
-
-**Fix:**
-- `GUI.redraw()` already calls both after each command, so in the timer they only need to
-  run when packets were moving. For example, keep a `had_packets` flag and run them on the
-  tick when the last packet finishes.
-- Better still, start the interval when packets appear and cancel it when none are left.
-
-### 2. `globalArpLookup` rebuilds the whole MAC table on every lookup
+### 1. `globalArpLookup` rebuilds the whole MAC table on every lookup
 
 - `globalArpLookup()` in `src/network_puzzles/device.py` calls `buildGlobalMACList()` every
   time. That wraps every device in a `Device` object and parses its IPs.
@@ -47,7 +30,7 @@ matters while packets are moving or a command runs. Memory use is modest.
 **Fix:** Keep a dirty flag. Set it on puzzle load and on IP or NIC changes, and rebuild the
 table only when the flag is set.
 
-### 3. Each tick, each packet redoes the same lookups
+### 2. Each tick, each packet redoes the same lookups
 
 - `Packet.get_current_link()` does a linear search by name and builds a new `Link`. The
   endpoint lookups then rebuild `Nic` and `Device` objects.
@@ -60,7 +43,7 @@ table only when the flag is set.
 - Keep dicts from `hostname` and `uniqueidentifier` to items, rebuilt when devices or links
   are added or removed. Use them instead of `_item_by_attrib` searches in hot paths.
 
-### 4. The whole puzzle is deep-copied on every command (memory and CPU)
+### 3. The whole puzzle is deep-copied on every command (memory and CPU)
 
 - `Parser.parse()` in `src/network_puzzles/parser.py` deep-copies `session.puzzle.json` for
   every user command, including read-only ones like `show`, `help` and `ping`.
@@ -72,7 +55,7 @@ table only when the flag is set.
 - Only store an undo copy for commands that change the puzzle.
 - Cap the history, e.g. `collections.deque(maxlen=50)`.
 
-### 5. GUI packet drawing (minor)
+### 4. GUI packet drawing (minor)
 
 `PacketManager.update_packets()` in `src/network_puzzles/gui/packets.py` has three small
 inefficiencies:
@@ -86,7 +69,7 @@ It's fine for a few packets and noticeable in storms.
 **Fix:** Keep packet widgets in a dict by `hash_id`, and only re-add a widget when its draw
 index actually changes.
 
-### 6. Window resizing redraws the whole puzzle on every resize event
+### 5. Window resizing redraws the whole puzzle on every resize event
 
 `Window.bind(on_resize=self.draw_puzzle)` fires many times during a drag-resize.
 
@@ -95,11 +78,10 @@ index actually changes.
 
 ## Suggested order
 
-1. **#1**: the biggest win for idle CPU and battery.
-2. **#2** and **#4**.
+1. **#1** and **#3**.
 3. Profile again with the CLI command above, and profile the GUI with a storm puzzle such as
    `Level0_NetworkLoop`.
-4. **#3**, **#5**, **#6** as needed.
+4. **#2**, **#4**, **#5** as needed.
 
 ## How to Run This Analysis
 
@@ -199,7 +181,7 @@ print(logging.getLogger().getEffectiveLevel())"
 ```
 
 The levels are 10 = DEBUG, 20 = INFO, 30 = WARNING and 50 = CRITICAL. A result of `0` means
-nothing is filtered at the logger, which is the bug described in finding #2.
+nothing is filtered at the logger.
 
 ### Workflow tips
 

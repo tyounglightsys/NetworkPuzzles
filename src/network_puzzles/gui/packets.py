@@ -64,14 +64,16 @@ class PacketManager:
             link_data.get("hostname")
         )
 
-    def update_packets(self, *args):
+    def update_packets(self, *args) -> bool:
         """Updates drawn packet widgets in the puzzle, either by adding new ones,
         changing their locations, or by removing them.
+
+        Returns `True` if any packets were updated, `False` otherwise.
         """
 
         # Exit quickly if there are no packets to add or update.
         if not self.app.ui.puzzle.packets and not self.gui_packets:
-            return
+            return False
 
         # Packet draw index needs to be above link lines but below devices,
         # which means it needs to be one less than the lowest link index, which
@@ -80,16 +82,20 @@ class PacketManager:
         link_idx = self.app.root.ids.layout.get_first_link_index()
         if link_idx is None:
             # No links loaded; therefore, no packets can be added or removed.
-            return
+            return False
         pkt_idx = link_idx - 1
 
         # Remove expired packets.
+        active_ids = set(self.packet_ids)
         for p in self.gui_packets:
-            if p.base.hash_id not in list(self.packet_ids):
+            if p.base.hash_id not in active_ids:
                 self.app.root.ids.layout.remove_widget(p)
 
         # Add or update packets in layout.
         for p in self.app.ui.puzzle.packets:
+            if not p.packet_location:
+                logging.info("Packets: Packet has no location: %s", str(p))
+                continue
             link = self.get_link_widget(p.packet_location)
             # NOTE: Sometimes the layout doesn't contain the link widgets, maybe
             # due to a race condition with a redraw? So skipping packet update
@@ -121,3 +127,6 @@ class PacketManager:
                 center_y - self.app.PACKET_DIMS[1] / 2,
             )
             self.app.root.ids.layout.add_widget(pkt, pkt_idx)
+
+        # Reaching here means that packets were added, moved, or removed.
+        return True
