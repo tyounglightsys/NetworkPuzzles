@@ -3,6 +3,8 @@ import sys
 
 from network_puzzles import parser, puzzle, session
 
+logger = logging.getLogger(__name__)
+
 
 class UI:
     TITLE = "NetworkPuzzles"
@@ -190,7 +192,7 @@ class GUI(UI):
 
     def console_write(self, line):
         self.app.add_terminal_line(line)
-        logging.info(f"GUI: terminal: {line}")
+        logger.info("GUI: terminal: %s", line)
 
     def parse(self, command: str):
         self.parser.parse(command)

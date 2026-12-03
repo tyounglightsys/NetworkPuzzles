@@ -46,7 +46,6 @@ from network_puzzles.gui.base import (
     PACKET_DIMS,
     HelpHighlight,
     LightColorTheme,
-    print_layout_info,
     show_grid,
 )
 from network_puzzles.gui.devices import GuiDevice
@@ -60,6 +59,8 @@ from network_puzzles.gui.popups import (
 )
 from network_puzzles.puzzle import PuzzleTest
 from network_puzzles.vars import INSTALL_TYPE, USER_DATA_DIR
+
+logger = logging.getLogger(__name__)
 
 
 class NetworkPuzzlesApp(App):
@@ -97,11 +98,11 @@ class NetworkPuzzlesApp(App):
             self.packet_tick_delay = 0.04  # packet pos refresh rate in seconds
             self.packet_progress_rate = 6  # % of link traveled each tick
 
-        logging.debug(f"App: {session.device_type=}")
+        logger.debug("App: session.device_type=%s", session.device_type)
         # NOTE: This value is available too late for localization.
         # Ref: https://kivy.org/doc/stable/api-kivy.app.html#kivy.app.App.user_data_dir
         # self.user_data_dirpath = Path(self.user_data_dir)
-        logging.debug(f"App: {USER_DATA_DIR=}")
+        logger.debug("App: USER_DATA_DIR=%s", USER_DATA_DIR)
 
         super().__init__(**kwargs)
         ExceptionManager.add_handler(AppExceptionHandler())
@@ -122,9 +123,9 @@ class NetworkPuzzlesApp(App):
 
         # Log config details.
         for sect, data in Config._sections.items():
-            logging.debug(f"Config: {sect}:")
+            logger.debug("Config: %s:", sect)
             for k, v in data.items():
-                logging.debug(f"Config:  {k} = {v}")
+                logger.debug("Config:  %s = %s", k, v)
 
     def add_terminal_line(self, line):
         if not line.endswith("\n"):
@@ -145,7 +146,7 @@ class NetworkPuzzlesApp(App):
     def draw_puzzle(self, *args):
         """Clear puzzle layout area; draw all elements related to current puzzle."""
         if not self.ui.puzzle:
-            logging.warning("GUI: No puzzle is loaded.")
+            logger.warning("GUI: No puzzle is loaded.")
             return
 
         self.reset_display()
@@ -209,10 +210,9 @@ class NetworkPuzzlesApp(App):
         # Reset the layout area.
         self.root.ids.layout.reset()
         self.title = self.app_title
-        logging.debug(f"App: window size: {Window.size}")
-        # logging.debug(f"App: puzzle layout width: {self.root.ids.layout.width}")
-        logging.debug(f"App: layout height: {self.root.ids.layout.height}")
-        logging.debug(f"App: terminal height: {self.root.ids.terminal.height}")
+        logger.debug("App: window size: %s", Window.size)
+        logger.debug("App: layout height: %s", self.root.ids.layout.height)
+        logger.debug("App: terminal height: %s", self.root.ids.terminal.height)
 
     def reset_vars(self):
         # Set variables to intial values.
@@ -224,16 +224,16 @@ class NetworkPuzzlesApp(App):
 
     def restart_app(self):
         """Perform a system-level, hard restart."""
-        logging.debug(f"App: {INSTALL_TYPE=}")
-        logging.debug(f"App: {sys.executable=}")
-        logging.debug(f"App: {sys.argv=}")
+        logger.debug("App: INSTALL_TYPE=%s", INSTALL_TYPE)
+        logger.debug("App: sys.executable=%s", sys.executable)
+        logger.debug("App: sys.argv=%s", sys.argv)
         match INSTALL_TYPE:
             case "apk":
                 # Ref: https://stackoverflow.com/questions/26937325/restarting-an-app-in-kivy#26938131
-                logging.warning(f"Unhandled restart for {INSTALL_TYPE}")
+                logger.warning("Unhandled restart for %s", INSTALL_TYPE)
                 self.stop()
             case "snap":
-                logging.warning(f"Unhandled restart for {INSTALL_TYPE}")
+                logger.warning("Unhandled restart for %s", INSTALL_TYPE)
                 self.stop()
             case "pyinstaller":
                 # Need to reset the PYI env during restart.
@@ -246,7 +246,7 @@ class NetworkPuzzlesApp(App):
                 subprocess.Popen([sys.executable, *sys.argv])
                 self.stop()
             case _:
-                logging.warning(f"Unhandled restart for {INSTALL_TYPE}")
+                logger.warning("Unhandled restart for %s", INSTALL_TYPE)
                 self.stop()
 
     def setup_puzzle(self, *args):
@@ -313,7 +313,6 @@ class NetworkPuzzlesApp(App):
             for n, t in ((test.shost, test.name) for test in uncompleted_tests):
                 d = self.ui.get_device(n)
                 if d is None:
-                    # logging.info(f'App: Ignoring highlight of non-device "{n}"')
                     continue
                 w = self.root.ids.layout.get_widget_by_hostname(n)
                 if isinstance(w, GuiDevice) and not w.is_invisible:
@@ -355,7 +354,6 @@ class NetworkPuzzlesApp(App):
     def _print_stats(self, *args, grid=False):
         if grid:
             show_grid(self)
-        print_layout_info(self)
 
     def _set_left_panel_width(self, *args):
         menu = self.root.ids.menu

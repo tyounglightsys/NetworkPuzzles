@@ -14,6 +14,8 @@ from network_puzzles.gui.buttons import MenuButton
 from network_puzzles.gui.headless import handle_dp as dp
 from network_puzzles.gui.headless import handle_sp as sp
 
+logger = logging.getLogger(__name__)
+
 
 class ThemedBoxLayout(BoxLayout):
     pass
@@ -440,8 +442,9 @@ class PuzzleLayout(RelativeLayout):
             pass
         elif self.chosen_device:
             self.show_devices_with_open_ports(clear=True)
-            logging.info(
-                f"layouts: User selected device: {self.chosen_device.hostname}"
+            logger.info(
+                "layouts: User selected device: %s",
+                self.chosen_device.hostname,
             )
 
     def user_select_nic(self, devicew):
@@ -452,13 +455,13 @@ class PuzzleLayout(RelativeLayout):
 
             ChooseNicPopup(device=devicew).open()
         elif self.chosen_nic:
-            logging.info(f"layouts: User selected NIC: {self.chosen_nic}")
+            logger.info("layouts: User selected NIC: %s", self.chosen_nic)
 
     def user_select_position(self):
         if not hasattr(self, "chosen_pos"):
             self.chosen_pos = None
         elif self.chosen_pos:
-            logging.info(f"layouts: User selected pos: {self.chosen_pos}")
+            logger.info("layouts: User selected pos: %s", self.chosen_pos)
 
     def _get_infra_devices_choices(self):
         choices = []

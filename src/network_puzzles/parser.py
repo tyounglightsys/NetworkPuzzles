@@ -9,6 +9,8 @@ import sys
 from network_puzzles import device, link, nic, packet, puzzle, session
 from network_puzzles.interface import GENERIC_IP4
 
+logger = logging.getLogger(__name__)
+
 
 class Parser:
     def __init__(self):
@@ -40,7 +42,6 @@ class Parser:
         sys.exit(code)
 
     def open_puzzle(self, args):
-        # logging.debug(f"{args=}")
         retval = 1
         if 0 < len(args) < 3:
             puz = puzzle.choosePuzzle(*args)
@@ -61,9 +62,9 @@ class Parser:
         if command is not None and command.startswith("#") or len(command) == 0:
             # Ignore empty commands and comments; usually coming from the
             # testing files.
-            logging.info("Ignoring non-command.")
+            logger.info("Ignoring non-command.")
             return
-        logging.debug(f"{command=}")
+        logger.debug("command=%s", command)
 
         previous_state_json = None
         if session.puzzle is not None and fromuser:
@@ -93,7 +94,7 @@ class Parser:
 
         # Ignore extra args due to repeated spaces.
         args = [a for a in args if len(a) > 0]
-        logging.debug(f"{cmd=}; {args=}")
+        logger.debug("cmd=%s; args=%s", cmd, args)
 
         match cmd:
             case "create":
@@ -107,7 +108,7 @@ class Parser:
             case "load" | "open":
                 retval = self.open_puzzle(args)
                 # If debugging, show what we just loaded.
-                if logging.getLogger().level < logging.WARNING:
+                if logger.isEnabledFor(logging.INFO):
                     self.show_info(["puzzle"])
             case "delete":
                 retval = self.delete_item(args)
@@ -419,7 +420,7 @@ class Parser:
             session.print(" example: delete pc0")
             session.print(" example: delete pc0_link_net_switch0")
             return False
-        logging.debug(f"parser.Parser.delete_item({args[0]})")
+        logger.debug("parser.Parser.delete_item(%s)", args[0])
         target_device = session.puzzle.device_from_name(args[0])
         if target_device is None:
             target_device = session.puzzle.link_from_name(args[0])
@@ -438,7 +439,7 @@ class Parser:
             session.print(" example: route firewall0 add 192.168.2.0/24 192.168.50.1")
             session.print(" example: route firewall0 del 192.168.2.0/24 192.168.50.1")
             return False
-        logging.debug(f"parser.Parser.change_route({args[0]})")
+        logger.debug("parser.Parser.change_route(%s)", args[0])
         hostname = args[0].lower()
         command = args[1].lower()
         target = args[2]
@@ -470,7 +471,7 @@ class Parser:
             session.print(" example: firewall wrouter0 add eth0:1 eth1 drop")
             session.print(" example: firewall wrouter0 remove eth0:1 eth1 drop")
             return False
-        logging.debug(f"parser.Parser.process_firewall({args[0]})")
+        logger.debug("parser.Parser.process_firewall(%s)", args[0])
         target_device = session.puzzle.device_from_name(args[0])
         if target_device is None:
             session.print(
@@ -518,7 +519,7 @@ class Parser:
                 session.print("----links----")
             for one in linklist:
                 if one["hostname"] is None:
-                    logging.error(f"hostname is None. About to explode: {one}")
+                    logger.error("hostname is None. About to explode: %s", one)
                 if one.get("linktype") == "wireless":
                     session.print(
                         f"{one['hostname']} distance: {link.Link(one).distance:.2f}"
@@ -710,8 +711,10 @@ class Parser:
             return False
         # Mark test as completed.
         gw_obj = device.Device(gw_json)
-        logging.debug(
-            f"setting {dev_obj.hostname} NeedsDefaultGW to {gw_obj.hostname} as solved"
+        logger.debug(
+            "setting %s NeedsDefaultGW to %s as solved",
+            dev_obj.hostname,
+            gw_obj.hostname,
         )
         session.puzzle.mark_test_as_completed(
             dev_obj.hostname,
@@ -839,7 +842,7 @@ class Parser:
             return False
 
     def set_position_value(self, dev_obj, x_in, y_in):
-        logging.debug(f"set_position_value: {dev_obj.hostname=}; {x_in=}; {y_in=}")
+        logger.debug("set_position_value: dev_obj.hostname=%s; x_in=%s; y_in=%s", dev_obj.hostname, x_in, y_in)
         x = int(x_in.replace(",", "")) + 0
         y = int(y_in.replace(",", "")) + 0
         if not session.puzzle.item_can_be_moved_here(dev_obj.hostname, x, y):
@@ -859,7 +862,7 @@ class Parser:
             if dev_obj.is_invisible:
                 dev_obj.is_invisible = False
                 # TODO: We need a callback here to tell the gui to redraw.
-            logging.debug(f"{dev_obj.is_invisible=}")
+            logger.debug("dev_obj.is_invisible=%s", dev_obj.is_invisible)
             # if any of the links connected to the switch were hidden/invisible, draw them
             for onenic in dev_obj.nics_data:
                 n = nic.Nic(onenic)
@@ -869,7 +872,7 @@ class Parser:
                     and onelink.get("isinvisible", "").lower() == "true"
                 ):
                     onelink["isinvisible"] = "False"
-                    logging.debug(f"{onelink.get('isinvisible')=}")
+                    logger.debug("onelink.get('isinvisible')=%s", onelink.get("isinvisible"))
                     # TODO: We need a callback here to tell the gui to redraw.
 
     def set_power_value(self, dev_obj, value):
@@ -886,8 +889,9 @@ class Parser:
             ) or session.puzzle.item_needs_ups(dev_obj.hostname):
                 dev_obj.powered_on = True  # make sure it is powered off
                 dev_obj.blown_up = True
-                session.print(f"{dev_obj.hostname} exploded")
-                logging.info(f"{dev_obj.hostname} exploded")
+                msg = f"{dev_obj.hostname} exploded"
+                session.print(msg)
+                logger.info(msg)
                 return
             else:
                 dev_obj.powered_on = False
@@ -933,7 +937,7 @@ class Parser:
                 )
                 return False
 
-        logging.debug(f"{name=}; {prop=}, {values=}")
+        logger.debug("name=%s; prop=%s, values=%s", name, prop, values)
         match prop:
             case "power":
                 self.set_power_value(dev_obj, values[0])

@@ -17,6 +17,7 @@ from network_puzzles.nic import Nic
 from network_puzzles.shape import Shape
 from network_puzzles.vars import PUZZLES_DIR
 
+logger = logging.getLogger(__name__)
 ItemType = Literal["link", "device", "nettest", "packet", "shape"]
 
 
@@ -63,7 +64,7 @@ class Puzzle(ItemBase):
             elif isinstance(lnk, dict):
                 yield lnk
             else:
-                logging.warning(f"Ignoring invalid link data, {lnk}")
+                logger.warning("Ignoring invalid link data, %s", lnk)
 
     @property
     def packets(self) -> list:
@@ -80,7 +81,7 @@ class Puzzle(ItemBase):
             if isinstance(data, dict):
                 yield data
             else:
-                logging.warning(f"Ignoring invalid test data: {data}")
+                logger.warning("Ignoring invalid test data: %s", data)
 
     @property
     def uid(self):
@@ -105,7 +106,7 @@ class Puzzle(ItemBase):
         """Return a list that contains all shapes in the puzzle."""
         if "shape" not in self.json:
             # this puzzle has no shapes
-            logging.debug("This puzzle has no shapes")
+            logger.debug("This puzzle has no shapes")
             return []
         shapes = []
         for item in self._get_items("shape"):
@@ -294,9 +295,9 @@ class Puzzle(ItemBase):
         """This runs after all packets are complete. Any registered pings which failed get noted.
         There are 'FailedPing' tests, which are used to show us firewalls are successfully done, etc."""
         for onerecord in self.allPingTests():
-            logging.debug(f"Looking at registered pings: {onerecord}")
+            logger.debug("Looking at registered pings: %s", onerecord)
             if onerecord["result"] == "failed":
-                logging.debug(f"Failed Ping: {onerecord['source']} {onerecord['dest']}")
+                logger.debug("Failed Ping: %s %s", onerecord['source'], onerecord['dest'])
                 session.puzzle.mark_test_as_completed(
                     onerecord["source"],
                     onerecord["dest"],
@@ -307,7 +308,6 @@ class Puzzle(ItemBase):
 
     def check_local_IP_test(self, shost):
         """Check to see if there is a test we need to check for completion"""
-        # logging.debug(f"{shost.get('hostname')=}")
         allIPList = self.all_puzzle_IPs()
         for test in self.all_tests():
             if test.get("completed"):
@@ -317,7 +317,6 @@ class Puzzle(ItemBase):
                 test.get("shost") == shost.get("hostname")
                 or test.get("dhost") == shost.get("hostname")
             ) and test.get("thetest") == "NeedsLocalIPTo":
-                # logging.debug(f"Found a localIP check. Checking with {shost.get('hostname')}")
                 # We have a test we want to check.
                 # verify we do not have duplicate IPs.
                 # verify that the IP is local to the one on the target device.
@@ -368,9 +367,7 @@ class Puzzle(ItemBase):
         return None
 
     def item_is_locked(self, shost, whattocheck, dhost=None):
-        # logging.debug(f"item_is_locked: {shost=}; {whattocheck=}; {dhost=}")
         for test in self.all_tests(shost):
-            # logging.debug(f"item_is_locked: {test=}")
             thetest = test.get("thetest")
             if thetest == "LockAll":
                 if whattocheck != "LockLocation":
@@ -384,39 +381,36 @@ class Puzzle(ItemBase):
         return False
 
     def item_can_be_moved_here(self, shost, newx, newy):
-        # logging.debug(f"item_is_locked: {shost=}; {whattocheck=}; {dhost=}")
         mydevice = device.Device(self.device_from_name(shost))
         if mydevice.mytype == "tree":
             # we cannot move trees
-            logging.debug("Trees cannot be moved")
+            logger.debug("Trees cannot be moved")
             return False
-        # logging.debug (f"Tests: {self.all_tests(shost)}")
         newx = int(newx)
         newy = int(newy)
         for test in self.all_tests(shost):
-            # logging.debug(f"item_is_locked: {test=}")
             thetest = test.get("thetest")
             # LockAll does not include locking the location
             # if thetest == "LockAll":
-            #    logging.debug(f"item is locked with LockAll {shost} {thetest}")
             #    return False #The item cannot be moved at all
             if thetest == "LockLocation":
-                logging.debug(f"item is locked with LockLocation {test}")
+                logger.debug("item is locked with LockLocation: %s", test)
                 if (
                     test.get("dhost") is None
                     or test.get("dhost") == ""
                     or test.get("dhost") == "--"
                 ):
                     # It is locked in location
-                    logging.debug(
-                        f"item is locked with LockAll with no destination location: {test.get('dhost')}"
+                    logger.debug(
+                        "item is locked with LockAll with no destination location: %s",
+                        test.get('dhost'),
                     )
                     return False
                 for oneshape in self.all_shapes():
                     if oneshape.name == test.get("dhost"):
                         # We are locked inside a shape
                         # see if our coordinates are within the shape bounds.
-                        logging.debug(f"The lock location is a shape: {oneshape.name}")
+                        logger.debug("The lock location is a shape: %s", oneshape.name)
                         sx, sy, dx, dy = oneshape.where
                         sx = int(sx)
                         sy = int(sy)
@@ -424,38 +418,58 @@ class Puzzle(ItemBase):
                         dy = int(dy)
                         if newx < min(sx, dx):
                             # it is outside the shape
-                            logging.debug(
-                                f"The new location is outside of the shape: {oneshape.name}"
+                            logger.debug(
+                                "The new location is outside of the shape: %s",
+                                oneshape.name,
                             )
-                            logging.debug(
-                                f"x is smaller than min: {newx} {min(sx, dx)} ( {sx} {dx} )"
+                            logger.debug(
+                                "x is smaller than min: %s %s ( %s %s )",
+                                newx,
+                                min(sx, dx),
+                                sx,
+                                dx,
                             )
                             return False
                         if newx + mydevice.size > max(sx, dx):
                             # it is outside the shape
-                            logging.debug(
-                                f"The new location is outside of the shape: {oneshape.name}"
+                            logger.debug(
+                                "The new location is outside of the shape: %s",
+                                oneshape.name,
                             )
-                            logging.debug(
-                                f"x is larger than max:{newx} + {mydevice.size} = {newx + mydevice.size} {max(sx, dx)} ( {sx} {dx} )"
+                            logger.debug(
+                                "x is larger than max: %s + %s = %s %s ( %s %s )",
+                                newx,
+                                mydevice.size,
+                                newx + mydevice.size,
+                                max(sx, dx),
+                                sx,
+                                dx,
                             )
                             return False
                         if newy < min(sy, dy):
                             # it is outside the shape
-                            logging.debug(
-                                f"The new location is outside of the shape: {oneshape.name}"
+                            logger.debug(
+                                "The new location is outside of the shape: %s",
+                                oneshape.name,
                             )
-                            logging.debug(
-                                f"y is smaller than min: {newy} {min(sy, dy)} ( {sy} {dy} )"
+                            logger.debug(
+                                "y is smaller than min: %s %s ( %s %s )",
+                                newy,
+                                min(sy, dy),
+                                sy,
+                                dy,
                             )
                             return False
                         if newy + mydevice.size > max(sy, dy):
                             # it is outside the shape
-                            logging.debug(
-                                f"The new location is outside of the shape: {oneshape.name}"
+                            logger.debug(
+                                "The new location is outside of the shape: %s",
+                                oneshape.name,
                             )
-                            logging.debug(
-                                f"y is larger than the max: {newy} + {mydevice.size} = {newy + mydevice.size} {max(sy, dy)} ( {sy} {dy} )"
+                            calcs = f"{newy} + {mydevice.size} = {newy + mydevice.size} {max(sy, dy)} ( {sy} {dy} )"
+                            logger.debug(
+                                "y is larger than the max: %s",
+                                calcs
                             )
                             return False
 
@@ -502,11 +516,11 @@ class Puzzle(ItemBase):
         # The link name looks like: pc0_link_pc1
         result = session.puzzle.link_from_name(srcstr + "_link_" + dststr)
         if result is not None:
-            logging.warning(f"link exists, {result.get('hostname')}")
+            logger.warning("link exists, %s", result.get('hostname'))
             return result
         result = session.puzzle.link_from_name(dststr + "_link_" + srcstr)
         if result is not None:
-            logging.warning(f"link exists, {result.get('hostname')}")
+            logger.warning("link exists, %s", result.get('hostname'))
             return result
         # if we get here, we could not find it. Return none
         return None
@@ -556,7 +570,7 @@ class Puzzle(ItemBase):
         session.maxpackets = max((len(self.packets), session.maxpackets))
         if len(self.packets) > 30:
             if not session.packetstorm:
-                logging.info(f"We started a storm: {len(self.packets)}")
+                logger.info("We started a storm: %s", len(self.packets))
             # There were too many packets.  Must have created a storm/net loop
             session.packetstorm = True
         return len(self.packets) > 0
@@ -575,9 +589,8 @@ class Puzzle(ItemBase):
         # here we loop through all packets and process them
         curtime = int(time.time() * 1000)
         counter = 0
-        # logging.debug("Packet: Starting packetlist loop.")
         for pkt in self.packets:
-            logging.debug(
+            logger.debug(
                 "Packet: %s on %s @%s; %s -> %s",
                 pkt.packettype,
                 pkt.packet_location,
@@ -592,15 +605,10 @@ class Puzzle(ItemBase):
                 continue
             # figure out where the packet is
             current_link = pkt.get_current_link()
-            # logging.debug(f"Packet: On link: {current_link}, {pkt.status=}")
             if current_link is not None:
                 # the packet is traversing a link
                 pkt.apply_possible_damage(tick_pct)
                 pkt.distance += tick_pct
-                # logging.debug(
-                #     f"Packet: on link {current_link.hostname} at {pkt.distance}%"
-                # )
-                # logging.debug(f"Packet: Moved to {pkt.distance}; {pkt.health=}")
                 if pkt.distance > 50 and current_link.linktype == "broken":
                     # The link is broken.  The packet gets killed
                     pkt.status = "done"  # the packet dies silently
@@ -610,8 +618,8 @@ class Puzzle(ItemBase):
                     end_nics = pkt.get_current_link_endpoint_nics()
                     if end_nics is None:
                         # We could not find the record.  This should never happen.  For now, blow up
-                        logging.error(f"Bad Link: {current_link}")
-                        logging.error(f"Direction = {pkt.direction}")
+                        logger.error("Bad Link: %s", current_link)
+                        logger.error("Direction = %s", pkt.direction)
                         raise PuzzleException("Could not find the endpoint of the link.")
                     dest_nic = end_nics[1]
                     # We are here. Call a function on the device to start the
@@ -620,7 +628,7 @@ class Puzzle(ItemBase):
                     if dev_data is None:
                         raise PuzzleException(f"Device not found for NIC: {dest_nic.name}")
                     dst_dev = device.Device(dev_data)
-                    logging.debug(f"Packet: Arrived at: {dst_dev.hostname}:{dest_nic}")
+                    logger.debug("Packet: Arrived at: %s:%s", dst_dev.hostname, dest_nic)
                     dst_dev.accept_packet(pkt, dest_nic)
 
             if pkt.packet_location == "":
@@ -631,7 +639,7 @@ class Puzzle(ItemBase):
                 # over 20 seconds have passed.  Kill the packet
                 pkt.status = "failed"
                 pkt.statusmessage = "Packet timed out"
-                logging.warning(f"packet killed {pkt.json}")
+                logger.warning("packet killed: %s", pkt.json)
 
             # When we are done with all the processing, kill any packets that need killing.
             if pkt.status in ("done", "dropped", "failed"):
@@ -721,7 +729,7 @@ class Puzzle(ItemBase):
 
     def createOneNic(self, args):
         if len(args) != 2:
-            logging.error("createDevice: invalid number of arguments.")
+            logger.error("createDevice: invalid number of arguments.")
             return
         sdevicename = args.pop(0)
         sdevice = session.puzzle.device_from_name(sdevicename)
@@ -747,7 +755,7 @@ class Puzzle(ItemBase):
             "lo",
             "management_interface",
         }:
-            logging.debug(f"Oops.  Cannot create a nic of type: {nictype}")
+            logger.debug("Oops. Cannot create a nic of type: %s", nictype)
             return None
         thedevice = device.Device(thedevicejson)
         count = 0
@@ -795,7 +803,7 @@ class Puzzle(ItemBase):
 
     def createDevice(self, args):
         if len(args) != 3:
-            logging.error("createDevice: invalid number of arguments.")
+            logger.error("createDevice: invalid number of arguments.")
             return
         device_type = args[0]
         x = args[1]
@@ -984,7 +992,6 @@ class Puzzle(ItemBase):
             return False
 
     def AutoJoinAllWireless(self):
-        # logging.debug("Doing AutoJoinWirelsss")
         for onedevice in self.devices:
             device.Device(onedevice).autojoin_wireless()
 
@@ -1099,10 +1106,10 @@ def read_json_file(file_path) -> dict[str, Any] | None:
             data = json.load(file)
             return data
     except FileNotFoundError:
-        logging.error("File not found: %s", file_path)
+        logger.error("File not found: %s", file_path)
         return None
     except json.JSONDecodeError:
-        logging.error('Invalid JSON format in "%s"', file_path)
+        logger.error('Invalid JSON format in "%s"', file_path)
         return None
 
 

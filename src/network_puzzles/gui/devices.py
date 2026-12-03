@@ -32,6 +32,8 @@ from network_puzzles.gui.popups import (
     PingHostPopup,
 )
 
+logger = logging.getLogger(__name__)
+
 
 class GuiDevice(DragBehavior, ThemedBoxLayout, Device):
     def __init__(self, json_data, **kwargs):
@@ -95,7 +97,6 @@ class GuiDevice(DragBehavior, ThemedBoxLayout, Device):
     def highlight(self, do_highlight=True):
         if do_highlight:
             # Add highlight.
-            # logging.debug(f"Devices: Add highlight for {self.hostname}")
             if not self.highlighting:
                 self.highlighting = HelpHighlight(base=self)
             if self.highlighting not in self.app.root.ids.layout.children:
@@ -104,7 +105,6 @@ class GuiDevice(DragBehavior, ThemedBoxLayout, Device):
                 self.app.root.ids.layout.add_widget(self.highlighting, idx)
         else:
             # Remove highlight.
-            # logging.debug(f"Devices: Remove highlight for {self.hostname}")
             if (
                 self.highlighting
                 and self.highlighting in self.app.root.ids.layout.children
@@ -116,11 +116,11 @@ class GuiDevice(DragBehavior, ThemedBoxLayout, Device):
         # Ensure base object state matches GUI object state.
         self.is_invisible = do_hide
         if do_hide:
-            logging.debug(f"Devices: Hide {self.hostname} & dependent items.")
+            logger.debug("Devices: Hide %s & dependent items.", self.hostname)
             # Hide any help highlight.
             self.highlight(False)
         elif do_hide is False:
-            logging.debug(f"Devices: Show {self.hostname} & dependent items.")
+            logger.debug("Devices: Show %s & dependent items.", self.hostname)
             # Show help highlight if relevant.
             self.app.update_help_highlight_devices()
         # Hide/show any links.
@@ -327,7 +327,7 @@ class EditDevicePopup(DevicePopup):
 
     def on_ips_edit(self):
         if not self.selected_ip:
-            logging.warning("Devices: No IP selected for editing.")
+            logger.warning("Devices: No IP selected for editing.")
             return
         ip_config = self._get_ip_config_from_nic(self.selected_nic, self.selected_ip)
         if ip_config:
@@ -421,7 +421,4 @@ class EditDevicePopup(DevicePopup):
         return "/" in value
 
     def _set_ips(self):
-        # logging.debug(
-        #     f"Devices: {self.selected_nic.name} ifaces: {self.selected_nic.interfaces}"
-        # )
         self.ids.ips_list.update_data(self.selected_nic.ip_addresses)

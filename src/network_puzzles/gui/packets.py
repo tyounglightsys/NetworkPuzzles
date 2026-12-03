@@ -4,6 +4,8 @@ from kivy.uix.widget import Widget
 
 from network_puzzles.packet import Packet
 
+logger = logging.getLogger(__name__)
+
 
 class GuiPacket(Widget):
 
@@ -94,14 +96,14 @@ class PacketManager:
         # Add or update packets in layout.
         for p in self.app.ui.puzzle.packets:
             if not p.packet_location:
-                logging.info("Packets: Packet has no location: %s", str(p))
+                logger.info("Packets: Packet has no location: %s", p)
                 continue
             link = self.get_link_widget(p.packet_location)
             # NOTE: Sometimes the layout doesn't contain the link widgets, maybe
             # due to a race condition with a redraw? So skipping packet update
             # if the link isn't found seems to work for now.
             if not link:
-                logging.warning(f"Packets: link not found: {p.packet_location}")
+                logger.warning("Packets: link not found: %s", p.packet_location)
                 continue
 
             # Search for existing packet in layout.
