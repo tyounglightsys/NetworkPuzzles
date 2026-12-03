@@ -101,7 +101,7 @@ jobs:
         with:
           tag: ${{ env.BASE }}
           name: v${{ env.BASE }}
-          header: "## What's Changed in v${{ env.BASE }}"
+          header: "## What's Changed in v${{ env.BASE }}\n\n"
           commitish: ${{ github.sha }}
 
       # Pre-release versions only: changes since the last release of any kind.
@@ -114,7 +114,7 @@ jobs:
           prerelease: true
           tag: ${{ env.VERSION }}
           name: v${{ env.VERSION }}
-          header: "## What's Changed in v${{ env.VERSION }}"
+          header: "## What's Changed in v${{ env.VERSION }}\n\n"
           commitish: ${{ github.sha }}
 
       - uses: actions/download-artifact@v8
