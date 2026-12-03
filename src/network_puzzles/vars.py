@@ -73,6 +73,7 @@ class Session:
     # happens in the `ui.py` module rather than here.
     def __init__(self):
         self.app = None
+        self.arp_is_stale = True
         self._device_type = None
         self._lang = None
         self.locale = str(locale.getlocale()[0])

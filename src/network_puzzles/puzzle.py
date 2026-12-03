@@ -683,6 +683,7 @@ class Puzzle(ItemBase):
         elif isinstance(self.json.get("device"), list):
             idx = self.json["device"].index(existing_device)
             del self.json["device"][idx]
+        session.arp_is_stale = True
         return True
 
     def delete_link_by_hostname(self, hostname):
@@ -789,6 +790,7 @@ class Puzzle(ItemBase):
             newnic["usesdhcp"] = "True"
         Nic(newnic).ensure_mac()
         thedevicejson["nic"].append(newnic)
+        session.arp_is_stale = True
         return newnic
 
     def createDevice(self, args):
@@ -867,6 +869,7 @@ class Puzzle(ItemBase):
                 self.createNIC(newdevice, "wan")
 
         self.json["device"].append(newdevice)
+        session.arp_is_stale = True
         session.print(f"Creating new device: {newdevicename}")
 
     def createLink(self, args, linktype="normal") -> bool:
@@ -1096,10 +1099,10 @@ def read_json_file(file_path) -> dict[str, Any] | None:
             data = json.load(file)
             return data
     except FileNotFoundError:
-        print(f"Error: File not found: {file_path}")
+        logging.error("File not found: %s", file_path)
         return None
     except json.JSONDecodeError:
-        print(f"Error: Invalid JSON format in: {file_path}")
+        logging.error('Invalid JSON format in "%s"', file_path)
         return None
 
 
@@ -1209,6 +1212,7 @@ def choosePuzzle(what, filter=None):
         # Load puzzle.
         session.print("Loaded: " + puz["name"])
         session.puzzle = Puzzle(puz)
+        session.arp_is_stale = True
         session.puzzle.set_all_device_nic_macs()
         session.puzzle.AutoJoinAllWireless()
     return puz

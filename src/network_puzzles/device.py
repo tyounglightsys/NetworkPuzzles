@@ -1817,8 +1817,6 @@ class Device(ItemBase):
                 logging.debug(
                     f"Using dest mac {pkt.destination_mac} for {pkt} at {self.hostname}"
                 )
-                for d in session.puzzle.devices:
-                    logging.debug(f"{d.get('hostname')=}; {Device(d).mac_list()}")
 
             if route_nic.name == "management_interface0":
                 # If we are exiting a switch / hub; we go out the ports
@@ -2009,6 +2007,7 @@ def buildGlobalMACList():
                 session.maclist.append(onemac)
     # print("Built maclist")
     # print(maclist)
+    session.arp_is_stale = False
     return session.maclist
 
 
@@ -2021,7 +2020,8 @@ def globalArpLookup(ip):
         The MAC address corresponding to the IP as a string or None.
     """
     logging.debug(f"Looking up '{ip}' in global ARP.")
-    buildGlobalMACList()
+    if session.arp_is_stale:
+        buildGlobalMACList()
     if isinstance(ip, str):
         if ip == "0.0.0.0":
             return None  # Never find a mac for this.  Possible many devices would match and it it not a valid IP
@@ -2041,7 +2041,8 @@ def globalArpLookup(ip):
 
 
 def devicename_from_mac(mac: str):
-    buildGlobalMACList()
+    if session.arp_is_stale:
+        buildGlobalMACList()
     for oneMac in session.maclist:
         if packet.justIP(oneMac["mac"]) == packet.justIP(mac):
             # we found the IP

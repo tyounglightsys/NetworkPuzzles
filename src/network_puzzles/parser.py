@@ -160,6 +160,7 @@ class Parser:
             current_json = copy.deepcopy(session.puzzle.json)
             lastcmd = session.undolist.pop()
             session.puzzle.json = lastcmd.get("puzzle_json")
+            session.arp_is_stale = True
             session.print(f"Undoing: {lastcmd.get('line')}")
             # so we go back to the other state
             lastcmd["puzzle_json"] = current_json
@@ -172,6 +173,7 @@ class Parser:
             current_json = copy.deepcopy(session.puzzle.json)
             lastcmd = session.redolist.pop()
             session.puzzle.json = lastcmd.get("puzzle_json")
+            session.arp_is_stale = True
             session.print(f"Redoing: {lastcmd.get('line')}")
             # so we go back to the other state
             lastcmd["puzzle_json"] = current_json
@@ -252,9 +254,9 @@ class Parser:
                     f"Successfully replaced {item.get('hostname')}.",
                 )
 
+                session.arp_is_stale = True
                 session.print(f"Successfully replaced {item['hostname']}")
                 session.print(f"{item['hostname']} left in an off state")
-                # raise NotImplementedError
             else:  # it is something that does not exist
                 raise ValueError(f"Not a valid item: {args[0]}")
         if len(args) == 2:
@@ -274,6 +276,7 @@ class Parser:
                             # reset them all to nothing - the default
                             iface.ip_obj.address = "0.0.0.0"
                             iface.ip_obj.netmask = "0.0.0.0"
+                session.arp_is_stale = True
 
             else:  # it is something that does not exist
                 raise ValueError(f"Not a valid item: {args[0]}")
@@ -561,6 +564,16 @@ class Parser:
                 for oneline in session.history:
                     session.print(oneline)
                 return
+            if args[0].lower() == "arp":
+                maclist = (
+                    device.buildGlobalMACList()
+                    if session.arp_is_stale
+                    else session.maclist
+                )
+                session.print("----Global ARP----")
+                for entry in maclist:
+                    session.print(f"{entry['ip']} - {entry['mac']}")
+                return
             if args[0].lower() == "undo":
                 for oneline in session.undolist:
                     session.print(oneline.get("line"))
@@ -816,6 +829,7 @@ class Parser:
                 session.print(f"Setting {dev_obj.hostname}:{nicname} to: {ip}/{mask}")
                 interface["myip"]["ip"] = ip
                 interface["myip"]["mask"] = mask
+                session.arp_is_stale = True
                 session.puzzle.check_local_IP_test(dev_obj.json)
             else:
                 session.print(f"Could not find Nic: {nicname}")

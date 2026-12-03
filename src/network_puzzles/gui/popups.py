@@ -30,6 +30,7 @@ class ActionPopup(ThemedPopup):
                 'User did not click "Okay"; resetting puzzle to pre-popup state.'
             )
             self.app.ui.puzzle.json = self.initial_state
+            session.arp_is_stale = True
             # Inform user that changes have been reset.
             self.app.ui.console_write("Popup cancelled; changes have been reset.")
             # Redraw puzzle so that JSON data is applied to all devices.
