@@ -58,19 +58,12 @@ It's fine for a few packets and noticeable in storms.
 **Fix:** Keep packet widgets in a dict by `hash_id`, and only re-add a widget when its draw
 index actually changes.
 
-### 4. Window resizing redraws the whole puzzle on every resize event
-
-`Window.bind(on_resize=self.draw_puzzle)` fires many times during a drag-resize.
-
-**Fix:** Wrap it so it redraws once after the resizing stops:
-`Clock.create_trigger(self.draw_puzzle, 0.1)`.
-
 ## Suggested order
 
 1. **#2**.
-3. Profile again with the CLI command above, and profile the GUI with a storm puzzle such as
+2. Profile again with the CLI command above, and profile the GUI with a storm puzzle such as
    `Level0_NetworkLoop`.
-4. **#1**, **#3**, **#4** as needed.
+3. **#1**, **#3** as needed.
 
 ## How to Run This Analysis
 
@@ -143,7 +136,7 @@ import time, tracemalloc
 tracemalloc.start()
 t = time.perf_counter()
 from network_puzzles import puzzle
-puzzle.readPuzzle()
+puzzle.puzzle_choice_data()
 cur, peak = tracemalloc.get_traced_memory()
 print(f'{time.perf_counter()-t:.3f}s  current {cur/1e6:.1f} MB  peak {peak/1e6:.1f} MB')
 "

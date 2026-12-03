@@ -110,8 +110,9 @@ class NetworkPuzzlesApp(App):
         self.title = self.app_title
         self.theme = LightColorTheme
         Window.clearcolor = self.theme.bg2
-        # Re-add puzzle widgets on resize.
-        Window.bind(on_resize=self.draw_puzzle)
+        # Re-add puzzle widgets once resizing settles.
+        self._redraw_after_resize = Clock.create_trigger(self.draw_puzzle, 0.5)
+        Window.bind(on_resize=self._on_window_resize)
         # Set intial values for variables.
         self.selected_puzzle = None  # used to reset puzzle after changes
         self.reset_vars()
@@ -344,6 +345,12 @@ class NetworkPuzzlesApp(App):
             d = self.root.ids.layout.get_widget_by_hostname(dev)
             if hasattr(d, "button"):
                 d.update_tooltip_text(help_text)
+
+    def _on_window_resize(self, *args):
+        # Don't return the trigger's result: a True return from an on_resize
+        # handler stops Kivy from running the other on_resize handlers.
+        self._redraw_after_resize()
+
 
     def _print_stats(self, *args, grid=False):
         if grid:
