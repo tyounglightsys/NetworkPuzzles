@@ -6,7 +6,6 @@ Review of processing inefficiencies in NetworkPuzzles, ranked by impact.
 
 - CLI profile of the largest solution (`tests/solutions/Level3_GrandCentralStation`):
   - `copy.deepcopy` was the top cost (~230k calls).
-  - **~10,600 LogRecords** were created even though nothing was printed.
 
 To reproduce:
 

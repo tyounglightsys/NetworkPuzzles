@@ -1,3 +1,4 @@
+import contextlib
 import ipaddress
 import logging
 from copy import deepcopy
@@ -26,10 +27,8 @@ class Device(ItemBase):
         super().__init__(json_data)
         # Allow override of json data with passed "value" identifier.
         if value is not None:
-            try:
+            with contextlib.suppress(TypeError, ValueError):
                 value = int(value)
-            except (TypeError, ValueError):
-                pass
             if isinstance(value, int):
                 # Find device by uid; might return None
                 json_data = session.puzzle.device_from_uid(value)

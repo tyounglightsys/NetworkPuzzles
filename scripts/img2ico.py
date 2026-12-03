@@ -7,7 +7,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-logger = logging.getLogger(__name__)
+logger = logging.getLogger("img2ico")
 
 
 def main():
