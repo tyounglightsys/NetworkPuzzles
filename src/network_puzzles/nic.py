@@ -5,6 +5,8 @@ from network_puzzles import interface, packet, session
 from network_puzzles.core import ItemBase, conform_json_values
 from network_puzzles.link import Link
 
+logger = logging.getLogger(__name__)
+
 
 class Nic(ItemBase):
     def __init__(self, json_data=None, device=None):
@@ -157,7 +159,6 @@ class Nic(ItemBase):
             pkt: a `packet.Packet` object - the packet entering the device
         returns: nothing
         """
-        # logging.debug(f"Test: Device.begin_ingress_on_nic: {self.hostname}:{nic.name}")
         # Notes from EduNetworkBuilder
         # Check to see if we have tests that break stuff.
         # - DeviceNicSprays (nic needs to be replaced)
@@ -200,16 +201,18 @@ class Nic(ItemBase):
 
         # If we are entering a WAN port, see if we should be blocked or if it is a return packet
         if self.type == "vpn":
-            logging.debug(f"Coming in a VPN link: {pkt.json}")
+            logger.debug("Coming in a VPN link: %s", pkt.json)
         if self.type == "wan":
             connection_info = dev.ReturnIPConnectionEntry(
                 pkt.destination_ip, pkt.source_ip, pkt.packettype
             )
             if connection_info is not None:
-                logging.debug(f"Found a return packet: {connection_info}")
+                logger.debug("Found a return packet: %s", connection_info)
                 if connection_info["response"] == "masq":
-                    logging.debug(
-                        f"Packet was masqueraded.  Switching it back {connection_info['src']} -> {connection_info['masqsrc']}"
+                    logger.debug(
+                        "Packet was masqueraded. Switching it back %s -> %s",
+                        connection_info['src'],
+                        connection_info['masqsrc'],
                     )
                     pkt.destination_ip = connection_info["masqsrc"]
             else:
@@ -217,20 +220,19 @@ class Nic(ItemBase):
                 # see if the packet is destined for us.
                 t_nic = dev.nic_from_ip(pkt.destination_ip)
                 if t_nic is None:
-                    logging.debug(
+                    logger.debug(
                         "No record of this and not destined for this machine.  Drop it for now"
                     )
                     pkt.status = "done"
                     return False
         if pkt.destination_mac is None:
             # The packet was improperly crafted or no such machine exists.  Drop
-            logging.debug(
+            logger.debug(
                 "This packet was killed.  There was a problem.  No such destination.  No MAC Address that matched"
             )
             pkt.status = "failed"
             return False
 
-        # logging.debug(f"Nic.begin_ingress: {dev.json=}")
         if (
             pkt.destination_mac == self.mac
             or packet.is_broadcast_mac(pkt.destination_mac)
@@ -239,14 +241,20 @@ class Nic(ItemBase):
             or self.type in {"port", "wport"}
         ):
             # The packet is good, and has reached the computer.  Pass it on to the device
-            logging.debug(f"Packet entering device: {dev.hostname}")
+            logger.debug("Packet entering device: %s", dev.hostname)
             return dev.receive_packet(pkt, self)
         else:
-            logging.info(
-                f"Dropping non-matching packet: destination MAC: {pkt.destination_mac}; this NIC MAC: {self.mac}"
+            logger.info(
+                "Dropping non-matching packet: destination MAC: %s; this NIC MAC: %s",
+                pkt.destination_mac,
+                self.mac,
             )
-            logging.debug(
-                f"Nic.begin_ingress: {pkt.destination_mac=} ({dev.hostname=}) vs this NIC: {self.mac=} ({self.device.get('hostname')=})"
+            logger.debug(
+                "Nic.begin_ingress: pkt.destination_mac=%s (dev.hostname=%s) vs this NIC: self.mac=%s (self.device.get('hostname')=%s)",
+                pkt.destination_mac,
+                dev.hostname,
+                self.mac,
+                self.device.get('hostname'),
             )
             pkt.status = "dropped"
             return False
@@ -278,7 +286,7 @@ class Nic(ItemBase):
         for iface in self.interfaces:
             iface_address = str(iface.ipaddress)
             if skip_zeros and iface_address == "0.0.0.0/0":
-                logging.debug("Found 0.0.0.0.  skipping")
+                logger.debug("Found 0.0.0.0.  skipping")
                 continue
             if packet.isLocal(targetIPstring, iface_address):
                 return iface.json
@@ -291,9 +299,6 @@ class Nic(ItemBase):
 
     def get_connected_link(self):
         """Find a link connected to the specified network card"""
-        # logging.debug(
-        #    f"looking for link connected to nic; #{self.my_id.nic_id}; {self.name}"
-        # )
         for one in session.puzzle.links:
             if one:
                 # print ("   link - " + one['hostname'])
@@ -306,12 +311,10 @@ class Nic(ItemBase):
 
     def is_broadcast_ip(self, ipstr: str):
         """Return True if the specified ipstring is a broadcast IP for the specified NIC"""
-        # logging.debug("Checking to see if our nic has broadcast IP")
         if self.type == "port":
             return False  # Ports have no IP address
         # loop through all the interfaces and return any that might be local.
         for iface in self.interfaces:
-            # logging.debug(f"    Checking {ipstr} with {str(interfaceIP(oneIF))}")
             if packet.isBroadcast(ipstr, str(iface.ipaddress)):
                 return True
         return False
@@ -336,7 +339,6 @@ class Nic(ItemBase):
         return False
 
     def receive_packet(self, pkt, dev, nic=None):
-        # logging.debug(f"Nic.receive_packet: at {dev.hostname=}")
         # Zero this out. We will set it below.
         pkt.in_interface = ""
 
@@ -356,7 +358,7 @@ class Nic(ItemBase):
                 pkt.in_interface = tInterface
             else:
                 pkt.in_interface = tInterface.get("nicname")
-            logging.debug(f"Beginning on interface: {tInterface}")
+            logger.debug("Beginning on interface: %s", tInterface)
             # FIXME: if tInterface is "primary interface", it will only be a str
             # rather than JSON data, which will cause a ValueError here. But
             # since this currently always returns True, we'll just skip it for
@@ -365,10 +367,8 @@ class Nic(ItemBase):
 
         # the packet status should show dropped or something if we have a problem.
         # but for now, pass it onto the NIC
-        # logging.debug(f"We are routing.  Here is the packet: {pkt.json}")
-        # logging.debug(f"We are routing.  Here is the nic: {nic.json}")
         pkt.justcreated = False
-        logging.debug(f"Beginning on nic: {self.name}; {self.mac=}")
+        logger.debug("Beginning on nic: %s; self.mac=%s", self.name, self.mac)
         return self.begin_ingress(pkt, dev)
         # The NIC passes it onto the device if needed.  We are done with this.
 

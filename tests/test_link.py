@@ -2,8 +2,7 @@ import json
 import unittest
 
 from network_puzzles import link, ui
-
-from . import PUZZLES_DIR
+from network_puzzles.vars import PUZZLES_DIR
 
 
 class TestLinkProperties(unittest.TestCase):
@@ -16,9 +15,7 @@ class TestLinkProperties(unittest.TestCase):
             self.data = json.load(f).get("EduNetworkBuilder").get("Network")
 
     def test_link_ct(self):
-        self.assertEqual(
-            len(self.data.get("link")), len([k for k in self.app.puzzle.links])
-        )
+        self.assertEqual(len(self.data.get("link")), len(list(self.app.puzzle.links)))
 
     def test_dest(self):
         dests = [link.Link(k).dest for k in self.app.puzzle.links]
@@ -26,7 +23,7 @@ class TestLinkProperties(unittest.TestCase):
             self.assertTrue(data_k.get("DstNic").get("hostname") in dests)
 
     def test_distance(self):
-        test_link = link.Link(list(self.app.puzzle.links)[0])
+        test_link = link.Link(next(iter(self.app.puzzle.links)))
         self.assertTrue(isinstance(test_link.distance, float))
         self.assertTrue(test_link.distance > 0)
 

@@ -3,6 +3,8 @@ import sys
 
 from network_puzzles import parser, puzzle, session
 
+logger = logging.getLogger(__name__)
+
 
 class UI:
     TITLE = "NetworkPuzzles"
@@ -107,11 +109,11 @@ class UI:
 
     def all_devices(self):
         """return a list of all the devices - good for iterating"""
-        return [d for d in self.puzzle.devices]
+        return list(self.puzzle.devices)
 
     def all_links(self):
         """return a list of all the links - good for iterating"""
-        return [k for k in self.puzzle.links]
+        return list(self.puzzle.links)
 
     def all_tests(self):
         """return a list of all tests in the current puzzle"""
@@ -190,7 +192,7 @@ class GUI(UI):
 
     def console_write(self, line):
         self.app.add_terminal_line(line)
-        logging.info(f"GUI: terminal: {line}")
+        logger.info("GUI: terminal: %s", line)
 
     def parse(self, command: str):
         self.parser.parse(command)

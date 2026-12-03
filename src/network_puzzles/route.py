@@ -4,7 +4,6 @@ from network_puzzles.core import ItemBase
 
 
 class Route(ItemBase):
-
     def __init__(self, json_data=None, gateway=None, ip=None, netmask=None):
         NEW = {
             "ip": "",

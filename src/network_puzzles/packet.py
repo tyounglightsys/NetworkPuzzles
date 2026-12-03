@@ -10,6 +10,8 @@ from network_puzzles.interface import BROADCAST_MAC, GENERIC_IP4, IpAddress
 from network_puzzles.link import Link
 from network_puzzles.nic import Nic
 
+logger = logging.getLogger(__name__)
+
 PACKET_TYPES = (
     "dhcp",
     "dhcp-request",
@@ -23,7 +25,6 @@ PACKET_TYPES = (
 
 
 class Packet(ItemBase):
-
     def __init__(self, json_data=None):
         EMPTY_PACKET_JSON = {
             "packettype": "",
@@ -258,8 +259,9 @@ class Packet(ItemBase):
             self.json["payload"].remove_from_packet_list()
         # if self in self.session.puzzle.packets:
         self.session.puzzle.packets.remove(self)
-        logging.debug(
-            f"removed packet.  Packets left: {len(self.session.puzzle.packets)}"
+        logger.debug(
+            "removed packet. Packets left: %s",
+            len(self.session.puzzle.packets),
         )
 
     def apply_possible_damage(self, tick_pct):
@@ -267,8 +269,9 @@ class Packet(ItemBase):
         # Find link that packet is traveling on.
         lnk = self.get_current_link()
         if lnk is None:
-            logging.warning(
-                f"Unable to apply damage because no `Link` found for `Packet`: {self.json}"
+            logger.warning(
+                "Unable to apply damage because no `Link` found for `Packet`: %s",
+                self.json,
             )
             return
 
@@ -325,8 +328,10 @@ class Packet(ItemBase):
                     self.health -= 1
                     self.damage_count += 1
                     if dev.mytype == "tree":
-                        logging.debug(
-                            f"BOOM. Packet hit a tree. ({dev.hostname}) with a distance of {thedistance}; end of packet."
+                        logger.debug(
+                            "BOOM. Packet hit a tree. (%s) with a distance of %s; end of packet.",
+                            dev.hostname,
+                            thedistance,
                         )
                         session.print(
                             f"Packet Dropped: Wireless failed to reach other end: {lnk.hostname}"
@@ -341,7 +346,7 @@ class Packet(ItemBase):
                         self.status = "done"  # the packet dies silently
                         break
             if self.health_init > self.health:
-                logging.debug(f"Packet damaged: {self.packettype} {self.health}")
+                logger.debug("Packet damaged: %s %s", self.packettype, self.health)
 
         # Check wireless links' packets' total distance from source.
         if lnk.linktype == "wireless":
@@ -349,8 +354,14 @@ class Packet(ItemBase):
             px, py = all_points[-1]
             total_distance = int(get_puzzle_distance(px, py, sx, sy))
             if total_distance >= session.WirelessFailureDistance:
-                logging.debug(
-                    f"Wireless signal too weak; packet on link {lnk.hostname} from ({sx}, {sy}) to ({px}, {py}) dropped; {total_distance=}"
+                logger.debug(
+                    "Wireless signal too weak; packet on link %s from (%s, %s) to (%s, %s) dropped; total_distance=%s",
+                    lnk.hostname,
+                    sx,
+                    sy,
+                    px,
+                    py,
+                    total_distance,
                 )
                 session.print(
                     f"Packet Dropped: Wireless signal too weak across link {lnk.hostname}"
@@ -491,7 +502,6 @@ def isBroadcast(packetIP: str, interfaceIP: str):
         network = ipaddress.ip_network(
             interfaceIP, strict=False
         )  # The interface will have host bits set, so we choose false
-        # logging.debug(f" Checking packet: {str(ip)} {str(network.broadcast_address)}")
         return str(ip) == str(network.broadcast_address)
     except ValueError:
         # Handle invalid IP address or subnet format
@@ -504,9 +514,8 @@ def is_broadcast_mac(mac: str):
 
 
 def isEmpty(iptocheck: str | ipaddress.IPv4Address):
-    # logging.debug(f"Checking if empty: {iptocheck} type of variable {type(iptocheck)}")
     if isinstance(iptocheck, str) and justIP(iptocheck) == GENERIC_IP4:
-        logging.debug("  Is empty")
+        logger.debug("  Is empty")
         return True
     return isinstance(iptocheck, ipaddress.IPv4Address) and (
         iptocheck == ipaddress.IPv4Interface(f"{GENERIC_IP4}/0")

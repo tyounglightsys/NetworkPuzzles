@@ -14,6 +14,8 @@ from network_puzzles.gui.buttons import MenuButton
 from network_puzzles.gui.headless import handle_dp as dp
 from network_puzzles.gui.headless import handle_sp as sp
 
+logger = logging.getLogger(__name__)
+
 
 class ThemedBoxLayout(BoxLayout):
     pass
@@ -242,10 +244,7 @@ class PuzzleLayout(RelativeLayout):
         first_index = None
         for w in self.links:
             idx = self.children.index(w)
-            if first_index is None:
-                first_index = idx
-            else:
-                first_index = min((idx, first_index))
+            first_index = idx if first_index is None else min((idx, first_index))
         return first_index
 
     def get_min_link_index(self):
@@ -346,14 +345,13 @@ class PuzzleLayout(RelativeLayout):
                     if len(touch.grab_list) == 0:
                         self.chosen_pos = self.to_widget(*touch.pos)
                     return True
-                elif hasattr(self, "chosen_device"):
-                    if len(touch.grab_list) == 0:
-                        # User clicked on empty space while choosing device;
-                        # cancel addition of new link (the only reason for
-                        # device selection).
-                        # NOTE: Event is allowed to propagate because there are
-                        # no other widgets
-                        self.reset_link_addition()
+                elif hasattr(self, "chosen_device") and len(touch.grab_list) == 0:
+                    # User clicked on empty space while choosing device;
+                    # cancel addition of new link (the only reason for
+                    # device selection).
+                    # NOTE: Event is allowed to propagate because there are
+                    # no other widgets
+                    self.reset_link_addition()
                 # NOTE: The touch has to be explicitly passed on so that child
                 # widgets can receive it; e.g. so that Device buttons are able
                 # to be "pressed".
@@ -444,8 +442,9 @@ class PuzzleLayout(RelativeLayout):
             pass
         elif self.chosen_device:
             self.show_devices_with_open_ports(clear=True)
-            logging.info(
-                f"layouts: User selected device: {self.chosen_device.hostname}"
+            logger.info(
+                "layouts: User selected device: %s",
+                self.chosen_device.hostname,
             )
 
     def user_select_nic(self, devicew):
@@ -456,13 +455,13 @@ class PuzzleLayout(RelativeLayout):
 
             ChooseNicPopup(device=devicew).open()
         elif self.chosen_nic:
-            logging.info(f"layouts: User selected NIC: {self.chosen_nic}")
+            logger.info("layouts: User selected NIC: %s", self.chosen_nic)
 
     def user_select_position(self):
         if not hasattr(self, "chosen_pos"):
             self.chosen_pos = None
         elif self.chosen_pos:
-            logging.info(f"layouts: User selected pos: {self.chosen_pos}")
+            logger.info("layouts: User selected pos: %s", self.chosen_pos)
 
     def _get_infra_devices_choices(self):
         choices = []

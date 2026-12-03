@@ -7,6 +7,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+logger = logging.getLogger("img2ico")
+
 
 def main():
     # Parse args.
@@ -30,18 +32,18 @@ def main():
     # Check for "convert" command in PATH.
     binary = "convert"
     if shutil.which(binary) is None:
-        logging.error(f"System command not found: {binary}")
+        logger.error("System command not found: %s", binary)
         sys.exit(1)
 
     # Get infile.
     infile_path = Path(args.IMAGE[0])
     if not infile_path.is_file():
-        logging.error(f"File not found: {sys.argv[1]}")
+        logger.error("File not found: %s", sys.argv[1])
         sys.exit(1)
 
     # Set outfile.
     outfile_path = infile_path.with_suffix(".ico")
-    logging.debug(f"{outfile_path=}")
+    logger.debug("outfile_path=%s", str(outfile_path))
 
     # Run conversion.
     cmd = [

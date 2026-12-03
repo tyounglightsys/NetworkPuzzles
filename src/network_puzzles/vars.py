@@ -7,6 +7,9 @@ from pathlib import Path
 APP_TITLE = "NetworkPuzzles"
 APP_MODULE = "network_puzzles"
 os.environ["KIVY_DESKTOP_PATH_ID"] = APP_TITLE
+os.environ["KIVY_LOG_MODE"] = "PYTHON"  # Kivy adds no handlers; our basicConfig rules
+os.environ["KIVY_NO_ARGS"] = "1"  # let our argparse handle sys.argv, not Kivy
+
 
 # Ref: https://kivy.org/doc/stable/api-kivy.utils.html#kivy.utils.platform
 # 'win', 'linux', 'android', 'macosx', 'ios' or 'unknown'
@@ -37,6 +40,8 @@ match INSTALL_TYPE:
         DATA_DIR = Path(__file__).parent
 if "NETWORKPUZZLES_DATA_DIR" in os.environ:
     DATA_DIR = Path(os.getenv("NETWORKPUZZLES_DATA_DIR"))
+
+PUZZLES_DIR = DATA_DIR / "resources/puzzles"
 
 # Set USER DATA DIR.
 # Try to match Kivy's own implementation; but the var is needed before App is
@@ -69,6 +74,7 @@ class Session:
     # happens in the `ui.py` module rather than here.
     def __init__(self):
         self.app = None
+        self.arp_is_stale = True
         self._device_type = None
         self._lang = None
         self.locale = str(locale.getlocale()[0])

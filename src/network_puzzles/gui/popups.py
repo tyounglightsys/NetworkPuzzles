@@ -9,6 +9,8 @@ from network_puzzles.gui.labels import CheckBoxLabel
 from network_puzzles.gui.layouts import SingleRowLayout
 from network_puzzles.gui.views import PuzzlesRecView  # needed by PuzzleChooserPopup #  noqa: F401
 
+logger = logging.getLogger(__name__)
+
 
 class ThemedPopup(Popup):
     @property
@@ -26,10 +28,11 @@ class ActionPopup(ThemedPopup):
     def cancel_changes(self):
         if self.initial_state:
             # Reset to previous state.
-            logging.info(
+            logger.info(
                 'User did not click "Okay"; resetting puzzle to pre-popup state.'
             )
             self.app.ui.puzzle.json = self.initial_state
+            session.arp_is_stale = True
             # Inform user that changes have been reset.
             self.app.ui.console_write("Popup cancelled; changes have been reset.")
             # Redraw puzzle so that JSON data is applied to all devices.
@@ -163,7 +166,7 @@ class EditDhcpPopup(DevicePopup):
                 # Unchanged config.
                 continue
             cmd = f"set {self.device.hostname} dhcp {ip} {start}-{end}"
-            logging.info(f"Popups: > {cmd}")
+            logger.info("Popups: > %s", cmd)
             self.app.ui.parse(cmd)
 
         # Update GUI helps b/c it will trigger tooltip updates, which are needed
@@ -211,7 +214,6 @@ class EditFirewallPopup(DevicePopup):
 
     def on_remove_rule(self):
         if self.selected_rule:
-            # logging.debug(f"Popups: {self.selected_rule=}")
             rule_data = self.selected_rule.get("data")
             src = rule_data.get("source")
             dst = rule_data.get("destination")
@@ -309,7 +311,6 @@ class EditRoutePopup(BaseIpPopup):
             self.ids.gateway_input,
         ):
             w.focus = False
-        # logging.debug(f"{self.ip_address=}")
         target_ip = f"{self.ip_address.address}/{self.ip_address.netmask}"
         if self.old_target_ip:
             self.routes_popup._edit_route(
@@ -369,7 +370,7 @@ class ExceptionPopup(ThemedPopup):
     def __init__(self, message, **kwargs):
         super().__init__(**kwargs)
         self.ids.exception.text = message
-        logging.error(message)
+        logger.error(message)
 
     # def on_dismiss(self):
     #     # Don't allow the app to continue running.

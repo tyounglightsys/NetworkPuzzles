@@ -30,7 +30,6 @@ class FirewallRulesRecView(AppRecView):
 
     def update_data(self):
         self.data = []
-        # logging.debug(f"Views: {len(self.root.device.firewall_rules)=}")
         for rule in self.root.device.firewall_rules:
             text = f"  {rule.get('source')} - {rule.get('destination')} -> {rule.get('action')}"
             self.data.append({"text": text, "data": rule})
@@ -70,29 +69,26 @@ class PuzzlesRecView(AppRecView):
         self.update_data()
 
     def update_data(self):
-        filtered_puzzles = list(self.app.filtered_puzzlelist)
+        filtered_puzzles = self.app.filtered_puzzlelist.copy()
         # FIXME: Remove this limit after development is complete.
         if hasattr(self.app, "gui_level_exclusions"):
             filtered_puzzles = exclude_from_list(
                 filtered_puzzles, self.app.gui_level_exclusions
             )
-        networks = {
-            p["EduNetworkBuilder"]["Network"]["name"]: p["EduNetworkBuilder"]["Network"]
-            for p in session.puzzlelist
-        }
+        choices = {c["name"]: c for c in puzzle.puzzle_choice_data()}
         data = []
         for name in filtered_puzzles:
-            net = networks[name]
-            title = puzzle.get_puzzle_text(net)[0]
+            c = choices.get(name)
+            if c is None:
+                continue
             data.append(
                 {
                     "text": _("Level {level}: {title}").format(
-                        level=net["level"], title=title
+                        level=c["level"], title=c["title"]
                     ),
                     "data": name,
                 }
             )
-
         self.data = data
 
 

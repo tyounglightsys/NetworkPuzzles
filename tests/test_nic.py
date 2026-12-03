@@ -2,8 +2,7 @@ import json
 import unittest
 
 from network_puzzles import nic, ui
-
-from . import PUZZLES_DIR
+from network_puzzles.vars import PUZZLES_DIR
 
 
 class TestNicProperties(unittest.TestCase):

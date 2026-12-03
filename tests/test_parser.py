@@ -1,7 +1,6 @@
-from network_puzzles import device
-from network_puzzles import parser
-from network_puzzles import ui
 import unittest
+
+from network_puzzles import device, parser, ui
 
 
 class TestParse(unittest.TestCase):

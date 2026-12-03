@@ -1,3 +1,4 @@
+import contextlib
 import ipaddress
 import logging
 from copy import deepcopy
@@ -18,16 +19,16 @@ from network_puzzles.link import Link
 from network_puzzles.nic import Nic
 from network_puzzles.route import Route
 
+logger = logging.getLogger(__name__)
+
 
 class Device(ItemBase):
     def __init__(self, value=None, json_data=None):
         super().__init__(json_data)
         # Allow override of json data with passed "value" identifier.
         if value is not None:
-            try:
+            with contextlib.suppress(TypeError, ValueError):
                 value = int(value)
-            except (TypeError, ValueError):
-                pass
             if isinstance(value, int):
                 # Find device by uid; might return None
                 json_data = session.puzzle.device_from_uid(value)
@@ -57,7 +58,6 @@ class Device(ItemBase):
                 value = True
             else:
                 value = False
-            # logging.debug(f"{self.hostname}.powered_on: {value}")
         return value
 
     @blown_up.setter
@@ -175,7 +175,6 @@ class Device(ItemBase):
             value = True
         else:
             value = False
-        # logging.debug(f"{self.hostname}.is_dhcp {value=}")
         return value
 
     @is_dhcp.setter
@@ -206,7 +205,6 @@ class Device(ItemBase):
             value = True
         else:
             value = False
-        # logging.debug(f"{self.hostname}.is_invisible: {value} ")
         return value
 
     @is_invisible.setter
@@ -252,7 +250,6 @@ class Device(ItemBase):
             value = False
         else:
             value = True
-        # logging.debug(f"{self.hostname}.powered_on: {value}")
         return value
 
     @powered_on.setter
@@ -304,12 +301,14 @@ class Device(ItemBase):
         tocheck = packet.justIP(ip_str)
         for oneIP in self.get_ips():
             if tocheck == packet.justIP(oneIP):
-                logging.debug(f"Device does have the IP: {ip_str}")
+                logger.debug("Device does have the IP: %s", ip_str)
                 return True
             try:
                 device_IP = ipaddress.IPv4Interface(oneIP)
-                logging.debug(
-                    f"checking if device has broadcast IP {device_IP.network.broadcast_address} {ip_str}"
+                logger.debug(
+                    "checking if device has broadcast IP %s %s",
+                    device_IP.network.broadcast_address,
+                    ip_str,
                 )
                 if str(device_IP.network.broadcast_address) == str(ip_str):
                     return True
@@ -349,7 +348,7 @@ class Device(ItemBase):
         return captions
 
     def get_nics_local_to(self, ip_address):
-        logging.debug(f"Dev: {ip_address=}")
+        logger.debug("Dev: ip_address=%s", ip_address)
         nics = []
         for nic in self.nics:
             for ip_data in nic.ip_addresses:
@@ -392,33 +391,30 @@ class Device(ItemBase):
         # return the IP that has a static route to it (add this later).
         for route in self.routes_data:
             staticroute = ipaddress.ip_network(route["ip"] + "/" + route["mask"], False)
-            logging.info(f"We are looking for a static route to: {staticroute}")
+            logger.info("We are looking for a static route to: %s", staticroute)
             if dest_ip in staticroute:
                 # We found the route.  But we need to find the IP address that is local to the route
                 routeip = ipaddress.ip_network(
                     route["gateway"] + "/" + route["mask"], False
                 )
-                logging.info("A static route matched.  Finding the IP for that route")
-                # logging.info(f"looking for {routeip} through routes {allIPs}")
+                logger.info("A static route matched.  Finding the IP for that route")
                 for oneip in all_ips:
                     # oneip=ipaddress.IPv4Interface
                     if oneip in routeip:
-                        logging.info(
+                        logger.info(
                             "We found a local interface that worked with the route"
                         )
-                        logging.debug(oneip.ip)
+                        logger.debug("%s", oneip.ip)
                         return oneip
 
         # return the IP that is local to the dest IP
         for oneip in all_ips:
             # oneip=ipaddress.IPv4Interface
-            # logging.debug(f" Creating packet.  Networks {oneip.exploded}")
             if not is_broadcast and oneip.exploded == "0.0.0.0/0":
-                # logging.debug("Skipped NIC with no IP")
                 continue
             if dest_ip in oneip.network:
-                logging.info("We found a local network ")
-                logging.debug(oneip.ip)
+                logger.info("We found a local network")
+                logger.debug("%s", oneip.ip)
                 return oneip
         # if we get here, we do not have a nic that is local to the destination.  Return the nic that the GW is on
         gw = ipaddress.ip_address(self.gateway)
@@ -429,8 +425,10 @@ class Device(ItemBase):
                 return oneip
 
         # if we do not have a GW, we need to report, "no route to host"
-        logging.info(
-            f"sourceIP Giving 'No Route to host' from {self.hostname} when looking for {dest_ip}"
+        logger.info(
+            "sourceIP Giving 'No Route to host' from %s when looking for %s",
+            self.hostname,
+            dest_ip,
         )
         session.print("No route to host")
         return None
@@ -441,7 +439,7 @@ class Device(ItemBase):
             if nic.type != "wlan":
                 continue  # We only autoconnect wport ports
             link_data = nic.get_connected_link()
-            logging.debug(f"wlans: {nic.name}: {link_data}")
+            logger.debug("wlans: %s: %s", nic.name, link_data)
             if link_data:
                 tlink = Link(link_data)
             else:
@@ -452,9 +450,7 @@ class Device(ItemBase):
     def is_broadcast_ip(self, ipstr: str):
         """Return True if the specified ipstring is a broadcast IP for any of the interfaces defined on the device"""
         for nic in self.nics:
-            # logging.debug(f"    Checking {onenic} {ipstr}")
             if nic.is_broadcast_ip(ipstr):
-                # logging.debug("    SUCCESS! It is a broadcast!")
                 return True
         return False
 
@@ -490,30 +486,32 @@ class Device(ItemBase):
         The device record has the route, nic, interface, and gateway"""
         # go through the device routes.
         if packet.isEmpty(dest_ip):
-            logging.debug("routeRec failed; empty destination IP address")
+            logger.debug("routeRec failed; empty destination IP address")
             return None
 
         # A route must contain 'nic' and 'interface', and may contain 'gateway'.
         new_route = Route()
 
         # Set gateway if dest IP is in device routes.
-        # logging.debug(f"Checking for static route: {theDeviceRec["route"]}")
         destinationIP = ipaddress.ip_address(packet.justIP(dest_ip))
         for route in self.routes:
             staticroute = ipaddress.ip_network(route.network, strict=False)
-            logging.debug(
-                f"Checking if destinationIp {dest_ip} is in staticroute {staticroute} from {route.network}"
+            logger.debug(
+                "Checking if destinationIp %s is in staticroute %s from %s",
+                dest_ip,
+                staticroute,
+                route.network,
             )
             if destinationIP in staticroute:
                 # We found a gateway that we should use.
-                logging.debug(f"Found a static route.  Adding gateway: {route.gateway}")
+                logger.debug("Found a static route. Adding gateway: %s", route.gateway)
                 new_route.gateway = route.gateway
                 break
 
         # if not a device route, look through device nics
         if not new_route.gateway:
             # We did not find it in the static routes.  Loop through all nics and see if one is local
-            logging.debug("No gateway set in routerec.  Looking through nics")
+            logger.debug("No gateway set in routerec. Looking through nics")
             for nic in self.nics:
                 skipzeroes = True
                 if dest_ip == "255.255.255.255":
@@ -521,8 +519,9 @@ class Device(ItemBase):
                 localInterface = nic.find_local_interface(dest_ip, skipzeroes)
                 if localInterface is not None:
                     # We found it.  Use it.
-                    logging.debug(
-                        f" Adding nic and interface to routeRec: {localInterface}"
+                    logger.debug(
+                        " Adding nic and interface to routeRec: %s",
+                        localInterface,
                     )
                     new_route.interface = localInterface
                     break
@@ -530,12 +529,12 @@ class Device(ItemBase):
         # if not a device nic, use the default gateway
         if not new_route.interface and not new_route.gateway:
             # use the device default gateway
-            logging.debug(f"Still no idea. Using default gateway: {self.gateway}")
+            logger.debug("Still no idea. Using default gateway: %s", self.gateway)
             new_route.gateway = self.gateway
 
         # if we have a gateway but do not know the nic and interface, find the right one
         if new_route.gateway and not new_route.interface:
-            logging.debug(f"Finding nic to use for routerec: {new_route}")
+            logger.debug("Finding nic to use for routerec: %s", new_route)
             for nic in self.nics:
                 localInterface = nic.find_local_interface(new_route.gateway, True)
                 if localInterface is not None:
@@ -544,8 +543,9 @@ class Device(ItemBase):
                     break
 
             if not new_route.interface:
-                logging.warning(
-                    f"Device: interface not found for gateway: {new_route.gateway}"
+                logger.warning(
+                    "Device: interface not found for gateway: %s",
+                    new_route.gateway,
                 )
 
         # We should now have a good routeRec.  gateway might be blank, if it is local
@@ -582,10 +582,10 @@ class Device(ItemBase):
         if "nic" not in self.json:
             return None
         ip = packet.justIP(ip)
-        logging.debug(f"Looking up interface from IP: {ip}")
+        logger.debug("Looking up interface from IP: %s", ip)
         interface = self.interface_from_ip(ip)
         if interface is not None:
-            logging.debug(f"We found: {interface} ")
+            logger.debug("We found: %s", interface)
             return self.nic_from_name(interface.get("nicname"))
 
     def interface_from_name(self, name):
@@ -608,14 +608,14 @@ class Device(ItemBase):
         """
         for nic in self.nics:
             for iface in nic.interfaces:
-                logging.debug(f"checking interface: {iface.nicname}; {iface.ip}")
+                logger.debug("checking interface: %s; %s", iface.nicname, iface.ip)
                 if iface.ip == ip:
                     return iface.json
         return None
 
     # route add/del pieces
     def route_add(self, target, gateway):
-        logging.debug(f"Adding route. {target} {gateway}")
+        logger.debug("Adding route. %s %s", target, gateway)
         # if we have a route with the same src/dest/target, we drop it
         # if not, we return "false"
         try:
@@ -630,7 +630,7 @@ class Device(ItemBase):
                 and route.netmask == str(target_IP.netmask)
                 and route.gateway == gateway
             ):
-                logging.debug("  We already have this route.  Nothing to do.")
+                logger.debug("  We already have this route. Nothing to do.")
                 return False
         # If we get here, nothing yet matched.  Add a new record
         route = Route(
@@ -662,7 +662,7 @@ class Device(ItemBase):
         return True
 
     def route_del(self, target, gateway):
-        logging.debug(f"Deleting route {target} {gateway}")
+        logger.debug("Deleting route: %s %s", target, gateway)
         # if we have a route with the same src/dest/target, we drop it
         # if not, we return "false"
         try:
@@ -677,7 +677,7 @@ class Device(ItemBase):
                 and route.netmask == str(target_IP.netmask)
                 and route.gateway == gateway
             ):
-                logging.debug("  Deleting the route.")
+                logger.debug("  Deleting the route.")
                 self.routes_data.remove(route.json)
                 return
         # If we get here, nothing yet matched.  Could not find it.  Nothing to drop
@@ -702,7 +702,6 @@ class Device(ItemBase):
             if nic.type in ("wport", "wlan"):
                 session.print(f"{nic.name} ssid: {nic.ssid} key: {nic.encryption_key}")
 
-        # logging.debug(f" showing device routes {len(thedevice.get("route"))} {thedevice.get("route")}")
         for route in self.routes:
             session.print(f"route: {route}")
 
@@ -727,11 +726,14 @@ class Device(ItemBase):
     def accept_packet(self, pkt, nic):
         """Initial processing to see if device can receive packets."""
         pkt.in_host = self.hostname
-        logging.debug("-----------------------------------------")
-        logging.debug(
-            f"Packet arrived at device: {self.hostname}; {pkt.packettype}; {pkt.ttl=}"
+        logger.debug("-----------------------------------------")
+        logger.debug(
+            "Packet arrived at device: %s; %s; pkt.ttl=%s",
+            self.hostname,
+            pkt.packettype,
+            pkt.ttl,
         )
-        logging.debug("-----------------------------------------")
+        logger.debug("-----------------------------------------")
 
         # Do the simple stuff
         if not self.powered_on or self.frozen:
@@ -754,15 +756,17 @@ class Device(ItemBase):
             if ip == "0.0.0.0":
                 return None  # Never find a destination for this one
             ip = ipaddress.IPv4Address(ip)
-            logging.info("ARP: Converting ip: " + packet.justIP(ip))
+            logger.info("ARP: Converting ip: %s", packet.justIP(ip))
 
         # The maclist on a device should have the port on which the MAC is found.  Particularly on switches.
         # Does the device arp list have any records?  If so, use that.
         for oneMAC in self.arp_table:
             # print ("ARP: comparing: " + justIP(oneMAC['ip']) + " to " + justIP(ip))
             if packet.justIP(oneMAC["ip"]) == packet.justIP(ip):
-                logging.info(
-                    f"Found the MAC for IP {packet.justIP(ip)}: {oneMAC['mac']}"
+                logger.info(
+                    "Found the MAC for IP %s: %s",
+                    packet.justIP(ip),
+                    oneMAC['mac'],
                 )
                 return oneMAC["mac"]  # Return the one in the local arp.
         # If we cannot find it on the device, look it up from the global list
@@ -786,8 +790,12 @@ class Device(ItemBase):
             dev_nic = nic_data.get("nic")
             dev_nic_link = nic_data.get("link")
 
-            logging.debug(
-                f"Device.autojoin_wireless: {self.hostname} has wport '{dev_nic.name}';  {dev_nic.ssid=}; {dev_nic.encryption_key=}"
+            logger.debug(
+                "Device.autojoin_wireless: %s has wport '%s';  dev_nic.ssid=%s; dev_nic.encryption_key=%s",
+                self.hostname,
+                dev_nic.name,
+                dev_nic.ssid,
+                dev_nic.encryption_key,
             )
 
             # Determine if existing link needs to be created.
@@ -811,8 +819,10 @@ class Device(ItemBase):
                     # If the wport is connected to something that is powered off, disconnect it.
                     if not dst_dev.powered_on:
                         destroy_link = True
-                        logging.debug(
-                            f"{dst_dev.hostname} is not powered on; removing wireless link connected to it: {dev_nic_link.hostname}"
+                        logger.debug(
+                            "%s is not powered on; removing wireless link connected to it: %s",
+                            dst_dev.hostname,
+                            dev_nic_link.hostname,
                         )
                         continue
 
@@ -821,8 +831,11 @@ class Device(ItemBase):
                     dx, dy = dst_dev.location
                     distance = get_puzzle_distance(sx, sy, dx, dy)
                     if distance > session.WirelessReconnectDistance:
-                        logging.debug(
-                            f"Distance for the link {dev_nic_link.hostname} is too great; {distance} > {session.WirelessFailureDistance}; removing it."
+                        logger.debug(
+                            "Distance for the link %s is too great; %s > %s; removing it.",
+                            dev_nic_link.hostname,
+                            distance,
+                            session.WirelessFailureDistance,
                         )
                         destroy_link = True
                         continue
@@ -834,14 +847,16 @@ class Device(ItemBase):
                     else:
                         dnic = Nic(dst_dev.nic_from_name(dev_nic_link.dest_nic_name))
                     if dev_nic.ssid != dnic.ssid:
-                        logging.debug(
-                            f"SSID mismatch; removing link {dev_nic_link.hostname}"
+                        logger.debug(
+                            "SSID mismatch; removing link %s",
+                            dev_nic_link.hostname,
                         )
                         destroy_link = True
                         continue
                     elif dev_nic.encryption_key != dnic.encryption_key:
-                        logging.debug(
-                            f"key mismatch; removing link {dev_nic_link.hostname}"
+                        logger.debug(
+                            "key mismatch; removing link: %s",
+                            dev_nic_link.hostname,
                         )
                         destroy_link = True
                         continue
@@ -855,8 +870,11 @@ class Device(ItemBase):
                     create_link = True
                     dev_nic_link = None  # mark it as gone, just in case
 
-            logging.debug(
-                f"Create link for {self.hostname}:{dev_nic.name}?: {create_link}"
+            logger.debug(
+                "Create link for %s:%s?: %s",
+                self.hostname,
+                dev_nic.name,
+                create_link,
             )
 
             if create_link or replace_link:
@@ -879,10 +897,8 @@ class Device(ItemBase):
                         t_onedevice.is_wireless_forwarder
                         and t_onedevice.hostname != self.hostname
                     ):
-                        # logging.debug(f"Can we connect it to: {t_onedevice.hostname}")
                         # Check to see if ssid and key match.  And if so, does it have an empty port to connect to?
                         for t_dstnic in t_onedevice.nics:
-                            # logging.debug(f"Checking out {t_dstnic.type} {t_dstnic.encryption_key} {t_dstnic.ssid}" )
                             if (
                                 t_dstnic.type == "wport"
                                 and t_dstnic.encryption_key == dev_nic.encryption_key
@@ -900,18 +916,26 @@ class Device(ItemBase):
                                         closest_distance = t_dst_distance
                                         closest_dev = t_onedevice
                                         closest_nic = t_dstnic
-                                        logging.debug(
-                                            f"{t_onedevice.hostname} {t_dstnic.name} {t_dst_distance:.2f} is closer to {self.hostname}"
+                                        logger.debug(
+                                            "%s %s %s is closer to %s",
+                                            t_onedevice.hostname,
+                                            t_dstnic.name,
+                                            f"{t_dst_distance:.2f}",
+                                            self.hostname,
                                         )
                                         break  # we found one, break out of the for loop
                                 else:
-                                    logging.debug(
-                                        f"{t_onedevice.hostname} {t_dstnic.name} already has a link"
+                                    logger.debug(
+                                        "%s %s already has a link",
+                                        t_onedevice.hostname,
+                                        t_dstnic.name,
                                     )
 
                 # We now have closest_dev being the closest device that is a possibility.  If it is close enough, make a link.
-                logging.debug(
-                    f"closest_distance is: {closest_distance}; needs to be < {session.WirelessReconnectDistance}"
+                logger.debug(
+                    "closest_distance is: %s; needs to be < %s",
+                    closest_distance,
+                    session.WirelessReconnectDistance,
                 )
                 if (
                     closest_distance
@@ -948,13 +972,11 @@ class Device(ItemBase):
     def AdvFirewallAllows(self, InInterface: str, OutInterface: str):
         if not self.HasAdvancedFirewall:
             return True  # We can go out the firewall if no rules
-        # logging.debug("Testing firewall rule. in {InInterface} - out {OutInterface}")
         for onerule in self.firewall_rules:
             if (
                 onerule.get("source") == InInterface
                 and onerule.get("destination") == OutInterface
             ):
-                # logging.debug("Found match.")
                 if onerule.get("action") == "Drop" or onerule.get("action") == "drop":
                     return False
                 if onerule.get("action") == "Allow" or onerule.get("action") == "allow":
@@ -963,8 +985,11 @@ class Device(ItemBase):
         return True
 
     def AdvFirewallAdd(self, InInterface: str, OutInterface: str, dropallow: str):
-        logging.debug(
-            f"Adding firewall rule. in {InInterface} - out {OutInterface} - {dropallow}"
+        logger.debug(
+            "Adding firewall rule. in %s - out %s - %s",
+            InInterface,
+            OutInterface,
+            dropallow,
         )
         # if we have a rule with the same src/dest, we replace the target
         # if not, we add a new rule with the specified info
@@ -985,8 +1010,11 @@ class Device(ItemBase):
         return True
 
     def AdvFirewallDel(self, InInterface: str, OutInterface: str, dropallow: str):
-        logging.debug(
-            f"Deleting firewall rule. in {InInterface} - out {OutInterface} - {dropallow}"
+        logger.debug(
+            "Deleting firewall rule. in %s - out %s - %s",
+            InInterface,
+            OutInterface,
+            dropallow,
         )
         # if we have a rule with the same src/dest/targer, we drop it
         # if not, we return "false"
@@ -1034,11 +1062,18 @@ class Device(ItemBase):
             check_type = "traceroute-response"
 
         for onerec in self.ip_connections[:]:
-            logging.debug(
-                f"checking for response {packet.justIP(dest_ip)}, {packet.justIP(src_ip)} {packettype} check_type: {check_type}"
+            logger.debug(
+                "checking for response %s, %s %s check_type=%s",
+                packet.justIP(dest_ip),
+                packet.justIP(src_ip),
+                packettype,
+                check_type,
             )
-            logging.debug(
-                f"checking for response {onerec['dest']}, {onerec['src']} {onerec['packettype']}"
+            logger.debug(
+                "checking for response %s, %s %s",
+                onerec['dest'],
+                onerec['src'],
+                onerec['packettype'],
             )
             if (
                 onerec["dest"] == packet.justIP(dest_ip)
@@ -1052,7 +1087,7 @@ class Device(ItemBase):
                 and onerec["dest"] == packet.justIP(src_ip)
                 and onerec["packettype"] == check_type
             ):
-                logging.debug("found one!")
+                logger.debug("found one!")
                 # Connection has been consumed. Remove it now.
                 self.ip_connections.remove(onerec)
                 return onerec
@@ -1069,9 +1104,6 @@ class Device(ItemBase):
             pkt: a `packet.Packet` object - the packet entering the device
         returns: nothing
         """
-        # logging.debug(
-        #     f"Device.begin_ingress_on_nic: {self.hostname}:{nic.name}|{pkt.destination_mac=}"
-        # )
         # Notes from EduNetworkBuilder
         # Check to see if we have tests that break stuff.
         # - DeviceNicSprays (nic needs to be replaced)
@@ -1115,16 +1147,18 @@ class Device(ItemBase):
 
         # If we are entering a WAN port, see if we should be blocked or if it is a return packet
         if nic.type == "vpn":
-            logging.debug(f"Coming in a VPN link: {pkt.json}")
+            logger.debug("Coming in a VPN link: %s", pkt.json)
         if nic.type == "wan":
             connection_info = self.ReturnIPConnectionEntry(
                 pkt.destination_ip, pkt.source_ip, pkt.packettype
             )
             if connection_info is not None:
-                logging.debug(f"Found a return packet: {connection_info}")
+                logger.debug("Found a return packet: %s", connection_info)
                 if connection_info["response"] == "masq":
-                    logging.debug(
-                        f"Packet was masqueraded.  Switching it back {connection_info['src']} -> {connection_info['masqsrc']}"
+                    logger.debug(
+                        "Packet was masqueraded. Switching it back %s -> %s",
+                        connection_info['src'],
+                        connection_info['masqsrc'],
                     )
                     pkt.destination_ip = connection_info["masqsrc"]
             else:
@@ -1132,15 +1166,15 @@ class Device(ItemBase):
                 # see if the packet is destined for us.
                 t_nic = self.nic_from_ip(pkt.destination_ip)
                 if t_nic is None:
-                    logging.debug(
-                        "No record of this and not destined for this machine.  Drop it for now"
+                    logger.debug(
+                        "No record of this and not destined for this machine. Drop it for now"
                     )
                     pkt.status = "done"
                     return False
         if pkt.destination_mac is None:
             # The packet was improperly crafted or no such machine exists.  Drop
-            logging.debug(
-                "This packet was killed.  There was a problem.  No such destination.  No MAC Address that matched"
+            logger.debug(
+                "This packet was killed. There was a problem. No such destination. No MAC Address that matched."
             )
             pkt.status = "failed"
             return False
@@ -1154,14 +1188,17 @@ class Device(ItemBase):
             or nic.type == "wport"
         ):
             # The packet is good, and has reached the computer.  Pass it on to the device
-            logging.debug("Packet entering device: {self.hostname}")
+            logger.debug("Packet entering device: %s", self.hostname)
             return self.receive_packet(pkt, nic)
         else:
-            logging.debug("packet did not match.  Dropping")
+            logger.debug("packet did not match. Dropping")
             # print (pkt.json)
             thostname = devicename_from_mac(pkt.destination_mac)
-            logging.debug(
-                f"  packet dst MAC {pkt.destination_mac} ({thostname}) vs this NIC  {nic.mac}"
+            logger.debug(
+                "  packet dst MAC %s (%s) vs this NIC %s",
+                pkt.destination_mac,
+                thostname,
+                nic.mac,
             )
             pkt.status = "dropped"
             return False
@@ -1184,14 +1221,18 @@ class Device(ItemBase):
             None  # remove the packet so it is not killed when the tunnel is killed
         )
         pkt.status = "done"  # Regardless, the packet ends here.
-        logging.debug("----------")
-        logging.debug(
-            f"Unpacking a tunneled packet at {self.hostname} - {packetpayload.packettype} {packetpayload.source_ip} {packetpayload.destination_ip}"
+        logger.debug("----------")
+        logger.debug(
+            "Unpacking a tunneled packet at %s - %s %s %s",
+            self.hostname,
+            packetpayload.packettype,
+            packetpayload.source_ip,
+            packetpayload.destination_ip,
         )
-        logging.debug("----------")
+        logger.debug("----------")
         packetpayload.packet_location = self.hostname  # mark it as being here for now
         packetpayload.packet_location = ""  # mark it as being here for now
-        logging.debug(f"packet  {packetpayload.json}")
+        logger.debug("packet: %s", packetpayload.json)
         if isinstance(packetpayload, packet.Packet):
             # This is what we are expecting.
             packetpayload.status = "good"  # start it processing once again.
@@ -1213,8 +1254,10 @@ class Device(ItemBase):
                     return True
                 else:
                     session.print("Key mismatch.  Cannot decrypt")
-                    logging.debug(
-                        f"Key mismatch.  Cannot decrypt: key1 {pkt.key} - key2 {nic.encryption_key}"
+                    logger.debug(
+                        "Key mismatch. Cannot decrypt: pkt key=%s / nic key=%s",
+                        pkt.key,
+                        nic.encryption_key,
                     )
         return False
 
@@ -1229,22 +1272,25 @@ class Device(ItemBase):
             # nothing more to be done
             return False
         # We would check if it was frozen.  That is a test, not a status.  We do not have that check yet.
-        logging.debug(
-            f"Receiving packet: {pkt} in {self.hostname}:{inbound_nic.name} "
+        logger.debug(
+            "Receiving packet: %s in %s:%s",
+            pkt,
+            self.hostname,
+            inbound_nic.name,
         )
         # Deal with DHCP.
         # If it is a request and this is a DHCP server, serve an IP back.
         if pkt.packettype == "dhcp-request":
             if self.serves_dhcp and self.is_dhcp and self.dhcp_range:
-                    session.print(f"Arrived at DHCP server: {self.hostname}")
-                    self._make_dhcp_response(pkt, inbound_nic)
-                    pkt.status = "done"
-                    return True
+                session.print(f"Arrived at DHCP server: {self.hostname}")
+                self._make_dhcp_response(pkt, inbound_nic)
+                pkt.status = "done"
+                return True
         # If it is a DHCP answer, update the device IP address.
         elif pkt.packettype == "dhcp-response":
             if pkt.destination_mac == inbound_nic.mac and inbound_nic.uses_dhcp is True:
-                logging.info("Handling DHCP response.")
-                logging.debug(f"packet matches this nic; {pkt.payload=}")
+                logger.info("Handling DHCP response.")
+                logger.debug("packet matches this nic; pkt.payload=%s", pkt.payload)
                 # Set IP and netmask.
                 session.ui.parser.parse(
                     f"set {self.hostname} {inbound_nic.name} {pkt.payload.get('ip')}/{pkt.payload.get('subnet')}",
@@ -1273,8 +1319,9 @@ class Device(ItemBase):
                     dest = session.puzzle.device_from_ip(
                         packet.justIP(str(pkt.source_ip))
                     )
-                    logging.info(
-                        f"A traceroute timed out at {self.hostname}.  Making a return packet"
+                    logger.info(
+                        "A traceroute timed out at %s. Making a return packet.",
+                        self.hostname,
                     )
                     # we need to generate a traceroute response
                     nPacket = self.create_packet(dest, "traceroute-response")
@@ -1286,68 +1333,72 @@ class Device(ItemBase):
                     return True
                 else:
                     # the ttl timed the packet out.  It should finish
-                    logging.debug(
-                        f"Packet TTL reached 0. killing packet at device: {self.hostname}"
+                    logger.debug(
+                        "Packet TTL reached 0. killing packet at device: %s",
+                        self.hostname,
                     )
-                    logging.debug(
-                        f"  Packet: {pkt.packettype} {pkt.source_ip} -> {pkt.destination_ip}"
+                    logger.debug(
+                        "  Packet: %s %s -> %s",
+                        pkt.packettype,
+                        pkt.source_ip,
+                        pkt.destination_ip,
                     )
                     pkt.status = "done"
                     return True
 
         if not packet.isEmpty(pkt.destination_ip) and self.has_ip(pkt.destination_ip):
             pkt.status = "done"
-            logging.info(f"Packet '{pkt}' arrived at destination")
+            logger.info("Packet '%s' arrived at destination", pkt)
 
             # ping, send ping packet back
             if pkt.packettype == "ping":
-                # logging.debug(f"Test: Returning packet: {pkt.json}")
-                # logging.debug(f"Returning packet: {pkt.source_ip} - {packet.justIP(str(pkt.source_ip))}")
                 dest = session.puzzle.device_from_ip(packet.justIP(str(pkt.source_ip)))
-                # logging.info(f"A ping came.  Making a return packet going to {dest}")
 
                 # we need to generate a ping response
                 nPacket = self.create_packet(dest, "ping-response")
-                # logging.debug(f"Created new packet : {dest}")
                 if nPacket is None:
                     # This rarely happens, but it can
                     # kill the original packet
                     pkt.status = "done"
                     # And move on
-                    logging.error(
-                        f"Unable to create a return ping-response packet. {self.hostname} -> {packet.justIP(str(pkt.source_ip))}"
+                    logger.error(
+                        "Unable to create a return ping-response packet. %s -> %s",
+                        self.hostname,
+                        packet.justIP(str(pkt.source_ip)),
                     )
                     return
                 nPacket.json["origPingDest"] = deepcopy(pkt.json.get("origPingDest"))
                 # nPacket.packettype = "ping-response"
                 self.send_packet(nPacket)
-                # logging.debug("new packet sent out of device")
                 nPacket.add_to_packet_list()
                 # if we are a hub/switch, do not end broadcast pings here; pass them on
                 if self.forwards_packets and packet.is_broadcast_mac(
                     pkt.destination_mac
                 ):
                     # we continue.  This packet is not stopping here.
-                    logging.info(f"Forwarding broadcast packet; {pkt.destination_mac=}")
+                    logger.info(
+                        "Forwarding broadcast packet; pkt.destination_mac=%s",
+                        pkt.destination_mac,
+                    )
                     pkt.status = "good"
                 else:
-                    logging.debug("decided packet is finished.  Marking it done")
+                    logger.debug("decided packet is finished.  Marking it done")
                     pkt.status = "done"
                     return True
 
             # ping response, mark it as done
             elif pkt.packettype == "ping-response":
-                logging.info("Woot! We returned with a ping")
+                logger.info("Woot! We returned with a ping")
                 pkt.status = "done"
                 pingsrcip = packet.justIP(pkt.destination_ip)
                 srcip = pingdestip = packet.justIP(pkt.source_ip)
                 pingdest = session.puzzle.device_from_ip(pingdestip)
-                logging.info(f"sourceip is {srcip}")
-                logging.info(f"dest host is {pingdest.get('hostname')}")
-                # logging.debug(f"Showing orig dest as: {pkt.json.get("origPingDest")}")
+                logger.info("sourceip is %s", srcip)
+                logger.info("dest host is %s", pingdest.get('hostname'))
                 if pkt.health < 100:
-                    logging.info(
-                        f"Packet was damaged during transit.  Not complete success: Health={pkt.health}"
+                    logger.info(
+                        "Packet was damaged during transit. Not complete success: Health=%s",
+                        pkt.health,
                     )
                     session.print(
                         f"PING: {pingsrcip} -> {pingdestip}: Partial Success! - Packet damaged in transit.  Health={pkt.health}"
@@ -1432,8 +1483,9 @@ class Device(ItemBase):
                     srcip = pingdestip = packet.justIP(pkt.source_ip)
                     pingdest = session.puzzle.device_from_ip(pingdestip)
                     if pkt.health < 100:
-                        logging.info(
-                            f"Packet was damaged during transit.  Not complete success: Health={pkt.health}"
+                        logger.info(
+                            "Packet was damaged during transit. Not complete success: Health=%s",
+                            pkt.health,
                         )
                         session.print(
                             f"PING: {pingsrcip} -> {pingdestip}: Partial Success! - Packet damaged in transit.  Health={pkt.health}"
@@ -1451,8 +1503,9 @@ class Device(ItemBase):
                         )
                 return True
 
-        logging.debug(
-            f"We made it through.  Now seeing if we need to keep going; {pkt.status=}"
+        logger.debug(
+            "We made it through.  Now seeing if we need to keep going; pkt.status=%s",
+            pkt.status,
         )
         # If the packet is not done and we forward, forward. Basically, a switch/hub
         if (
@@ -1460,7 +1513,7 @@ class Device(ItemBase):
         ) and self.forwards_packets:
             # with a wrouter, we handle this during "SendPacketOutDevice"
             if self.mytype != "wrouter":
-                logging.debug(f"Forwarding packet: {pkt} from {self.hostname}")
+                logger.debug("Forwarding packet %s from %s", pkt, self.hostname)
                 pkt.status = "good"
                 self._send_out_hubswitch(pkt, inbound_nic)
                 pkt.status = "done"
@@ -1481,7 +1534,7 @@ class Device(ItemBase):
                     pkt.status = "done"
                     return
 
-                logging.debug(f"Routing packet: {pkt} from {self.hostname}")
+                logger.debug("Routing packet %s from %s", pkt, self.hostname)
                 self.send_packet(pkt, inbound_nic=inbound_nic)
             else:
                 # if it is a broadcast, the packet stops here.
@@ -1495,7 +1548,7 @@ class Device(ItemBase):
 
         # Get device JSON data if dest is given as hostname.
         if dest is None:
-            logging.error(
+            logger.error(
                 "You must have a destination to create a packet; 'None' was passed in."
             )
             return None
@@ -1504,7 +1557,7 @@ class Device(ItemBase):
             dest = session.puzzle.device_from_name(dest)
             if dest is None:
                 # This means we were unable to figure out the dest.
-                logging.error(f"Not a valid hostname: {dest}")
+                logger.error("Not a valid hostname: %s", dest)
                 session.print(f"Not a valid target: {dest}")
                 return None
 
@@ -1512,16 +1565,16 @@ class Device(ItemBase):
         if isinstance(dest, dict):
             hostname = dest.get("hostname")
             if hostname is None:
-                logging.error(f"Target has no hostname: {dest}")
+                logger.error("Target has no hostname: %s", dest)
                 session.print(f"Not a valid target: {dest}")
                 return None
-            logging.debug(f"Finding the IP for dest {hostname} ")
+            logger.debug("Finding the IP for dest %s", hostname)
             dest = self.get_dest_ip(dest)
             if dest is None:
-                logging.error(f"Could not determine IP for {hostname}")
+                logger.error("Could not determine IP for %s", hostname)
                 session.print(f"Not a valid target: {hostname}")
                 return None
-            logging.debug(f"Found IP {dest} for {hostname}")
+            logger.debug("Found IP %s for %s", dest, hostname)
 
         # Verify IP address.
         if isinstance(dest, str):  # It is a string of an IP.  We should try it.
@@ -1529,11 +1582,11 @@ class Device(ItemBase):
         if packet.isEmpty(dest):
             # This means we were unable to figure out the dest.  No such host, or something
             msg = f"Not a valid target: {dest}"
-            logging.error(msg)
+            logger.error(msg)
             session.print(msg)
             return None
 
-        logging.debug(f"Creating packet from {self.hostname} to {dest}")
+        logger.debug("Creating packet from %s to %s", self.hostname, dest)
         # This is what we are hoping for; make an empty packet.
         nPacket = packet.Packet()
         nPacket.packettype = packettype
@@ -1546,14 +1599,14 @@ class Device(ItemBase):
         nPacket.destination_mac = globalArpLookup(dest)
         if self.is_broadcast_ip(dest):
             # It is a broadcast, use the broadcast MAC
-            logging.debug("It is a broadcast, using broadcast MAC")
+            logger.debug("It is a broadcast, using broadcast MAC")
             nPacket.destination_mac = BROADCAST_MAC
         if nPacket.destination_mac is None:
             msg = f"No route to host: {dest}"
-            logging.error(msg)
+            logger.error(msg)
             session.print(msg)
             return None
-        logging.debug(f"Packet created: {nPacket.json}")
+        logger.debug("Packet created: %s", nPacket.json)
         return nPacket
 
     def get_dest_ip(self, dstDevice):
@@ -1569,17 +1622,15 @@ class Device(ItemBase):
             that is connected to its gateway IP.  None if the IP cannot be determined
         """
         if dstDevice is None:
-            logging.error("None passed in as destination.")
+            logger.error("None passed in as destination.")
             return None
         if "hostname" not in dstDevice:
-            logging.error("Not a valid destination device.")
+            logger.error("Not a valid destination device.")
             return None
         dest_device = Device(dstDevice)
 
         srcIPs = self.get_ips()
         dstIPs = dest_device.get_ips()
-        # logging.debug(f"we have IPs: src {len(srcIPs)} dst {len(dstIPs)}")
-        # logging.debug(f"we have IPs: src {srcIPs} dst {dstIPs}")
 
         if srcIPs is None or dstIPs is None:
             # we will not be able to find a match.
@@ -1589,19 +1640,21 @@ class Device(ItemBase):
                 # compare each of them to find one that is local
                 if oneSip in oneDip.network and packet.justIP(str(oneDip)) != "0.0.0.0":
                     # We found a match.  We are looking for the destination.  So we return that
-                    logging.debug(
-                        f"Checking ip addresses.  Comparing {oneSip} to {packet.justIP(str(oneDip))}"
+                    logger.debug(
+                        "Checking ip addresses. Comparing %s to %s",
+                        oneSip,
+                        packet.justIP(str(oneDip)),
                     )
                     tNic = self.nic_from_ip(str(oneSip))
                     if tNic is not None:
-                        logging.debug(f" nictype  {tNic.get('nictype')[0]}")
+                        logger.debug(" nictype %s", tNic.get('nictype')[0])
                         if tNic.get("nictype")[0] == "vpn":
                             continue  # We do not find a machine across the VPN
                     return oneDip
         # if we get here, we did not find a match
-        logging.debug("No match so far.  Looking to find the local address")
+        logger.debug("No match so far. Looking to find the local address")
         for oneDip in dstIPs:
-            logging.debug(f"Making return packet: {dest_device.gateway} {oneDip}")
+            logger.debug("Making return packet: %s %s", dest_device.gateway, oneDip)
             if packet.justIP(oneDip) == "0.0.0.0":
                 # skip over undefined addresses
                 continue
@@ -1613,29 +1666,32 @@ class Device(ItemBase):
             one_interface = nic.find_local_interface(self.gateway, True)
             if one_interface is not None:
                 oneDip = Interface(one_interface).ipaddress
-                logging.debug(
-                    f"Found an IP local to the gateway: {oneDip}  Gateway: {self.gateway}"
+                logger.debug(
+                    "Found an IP local to the gateway: %s Gateway: %s",
+                    oneDip,
+                    self.gateway,
                 )
                 return oneDip
 
-        logging.debug(f"Could not find an IP local to the gateway.  GW: {self.gateway}")
+        logger.debug("Could not find an IP local to the gateway. GW: %s", self.gateway)
 
         # If we cannot find it, start guessing.  First we try the WAN, then the primary (eth0 or management)
         for onename in ["wan0", "eth0", "wlan0", "management_interface0"]:
-            logging.debug(f"Checking out nic: {onename}")
+            logger.debug("Checking out nic: %s", onename)
             theonenic = dest_device.nic_from_name(onename)
             if theonenic is not None:
                 nic = Nic(theonenic)
                 if len(nic.interfaces) > 0:
                     # grab the first interface IP for the interface
                     interface = nic.interfaces[0]
-                    logging.debug(
-                        f"Had to guess at the IP.  Guessed {interface.ipaddress}"
+                    logger.debug(
+                        "Had to guess at the IP.  Guessed %s",
+                        interface.ipaddress,
                     )
                     return interface.ipaddress
             else:
-                logging.debug(f"No such nic: {onename}")
-        logging.debug("Could not find an IP address for the destination.  Oops")
+                logger.debug("No such nic: %s", onename)
+        logger.debug("Could not find an IP address for the destination. Oops")
         return None
 
     def get_ips(self, ignore_loopback=True, append_interface_names=False):
@@ -1693,14 +1749,14 @@ class Device(ItemBase):
             raise TypeError(f"packet arg should be `packet.Packet' not '{type(pkt)}'")
 
         tnic = nic
-        if nic.type == "port" or nic.type == "wport":
+        if nic.type in {"port", "wport"}:
             # We want to grab stuff from the management interface
             tnic = Nic(self.nic_from_name("management_interface0"))
-            logging.debug(f"The nic is now {nic.name}")
+            logger.debug("The nic is now %s", nic.name)
 
         inbound_interface = tnic.interfaces[0]
         inboundip = inbound_interface.ip_obj.address
-        logging.debug(f"making a dhcp response on nic {tnic.name}; {inboundip}")
+        logger.debug("making a dhcp response on nic %s; %s", tnic.name, inboundip)
         iprange = None
         available_ip = ""  # start with it empty.  Fill it if we can
         for onerange in self.dhcp_range:
@@ -1726,18 +1782,20 @@ class Device(ItemBase):
                         break
                 if not found:
                     available_ip = newip
-                    logging.debug(f"New ip address would be {newip}")
+                    logger.debug("New ip address would be %s", newip)
                     break
         else:
-            logging.debug(f"Unable to find a DHCP range in {self.hostname}")
+            logger.debug("Unable to find a DHCP range in %s", self.hostname)
         # Now, check to see if we have an entry already.
         if pkt.source_mac in self.dhcp_list:
             # FIXME: How to remove bad DHCP entry from list and add new one?
             # we already have an entry. Use it
             available_ip = self.dhcp_list.get(pkt.source_mac)
         else:
-            logging.debug(
-                f"DHCP: Making an IP reservation {available_ip} {pkt.source_mac}"
+            logger.debug(
+                "DHCP: Making an IP reservation %s %s",
+                available_ip,
+                pkt.source_mac,
             )
 
         if available_ip != "":
@@ -1760,15 +1818,17 @@ class Device(ItemBase):
                 nPacket.payload["gateway"] = inboundip
             destlink = nic.get_connected_link()
             nPacket.packet_location = destlink["hostname"]
-            logging.debug(f"  The DHCP packet is: {nPacket.json}")
-            logging.debug(f"  And it is being sent out the link: {destlink}")
+            logger.debug("  The DHCP packet is: %s", nPacket.json)
+            logger.debug("  And it is being sent out the link: %s", destlink)
             if destlink["SrcNic"]["hostname"] == self.hostname:
                 nPacket.direction = 1  # Src to Dest
             else:
                 nPacket.direction = 2  # Dest to Source
             nPacket.add_to_packet_list()
-            logging.info(
-                f"Responding to dhcp request.  Assigned IP: {available_ip} to mac {pkt.source_mac}"
+            logger.info(
+                "Responding to dhcp request.  Assigned IP: %s to mac %s",
+                available_ip,
+                pkt.source_mac,
             )
 
     def send_packet(self, pkt, inbound_nic=None, outbound_nic=None):
@@ -1786,7 +1846,7 @@ class Device(ItemBase):
             session.print(msg)
             pkt.status = "done"
             return
-        logging.debug(f"Found a route rec: {route}")
+        logger.debug("Found a route rec: %s", route)
 
         # Define route-dependent objects.
         route_interface = Interface(route.interface)
@@ -1814,11 +1874,12 @@ class Device(ItemBase):
                 else:
                     # We are on a local link.  Set the destmac to be the mac of our destination computer
                     pkt.destination_mac = globalArpLookup(pkt.destination_ip)
-                logging.debug(
-                    f"Using dest mac {pkt.destination_mac} for {pkt} at {self.hostname}"
+                logger.debug(
+                    "Using dest mac %s for %s at %s",
+                    pkt.destination_mac,
+                    pkt,
+                    self.hostname,
                 )
-                for d in session.puzzle.devices:
-                    logging.debug(f"{d.get('hostname')=}; {Device(d).mac_list()}")
 
             if route_nic.name == "management_interface0":
                 # If we are exiting a switch / hub; we go out the ports
@@ -1831,10 +1892,10 @@ class Device(ItemBase):
             destlink = route_nic.get_connected_link()
 
             # Handle VPNs.
-            logging.debug(f"Checking if we need VPN: {route}")
-            logging.debug(f"{route_nic.type=}")
+            logger.debug("Checking if we need VPN: %s", route)
+            logger.debug("route_nic.type=%s", route_nic.type)
             if route_nic.type == "vpn":
-                logging.debug("  Using VPN")
+                logger.debug("  Using VPN")
                 # We are going out a VPN. Generate a new packet, with the current packet being the payload.
                 self._send_out_vpn(
                     route_nic.json.get("tunnelendpoint").get("ip"),
@@ -1842,7 +1903,7 @@ class Device(ItemBase):
                     pkt,
                 )
                 return False  # At this point in time, the packet is "tunneled" and we have a new packet to worry about.  All done for now.
-            logging.debug("Not using VPN")
+            logger.debug("Not using VPN")
 
         if destlink is not None:
             pkt.packet_location = destlink["hostname"]
@@ -1861,29 +1922,29 @@ class Device(ItemBase):
                     pkt.destination_ip, pkt.source_ip, pkt.packettype, "masq"
                 )
                 # here we masquerade the packet
-                logging.debug("We are masquerading the packet")
+                logger.debug("We are masquerading the packet")
                 connectionrec["src"] = route_interface.ip
                 pkt.source_ip = route_interface.ip
 
             else:
-                logging.debug(f"We are tracking outbound packet on {route_nic.type}")
+                logger.debug("We are tracking outbound packet on %s", route_nic.type)
                 self.AddIPConnectionEntry(
                     pkt.destination_ip, pkt.source_ip, pkt.packettype, "accept"
                 )
 
             # If we are an originating packet, check firewall.  A reply gets allowed.
-            if (
-                pkt.packettype == "traceroute-response"
-                or pkt.packettype == "ping-response"
-            ):
+            if pkt.packettype in {"traceroute-response", "ping-response"}:
                 return True
 
             # This works for originating packets
             if self.AdvFirewallAllows(pkt.in_interface, route_interface.nicname):
                 return True
             else:
-                logging.debug(
-                    f"Packet dropped by firewall: {pkt.in_host} {pkt.in_interface}-{route_interface.nicname}"
+                logger.debug(
+                    "Packet dropped by firewall: %s %s-%s",
+                    pkt.in_host,
+                    pkt.in_interface,
+                    route_interface.nicname,
                 )
                 session.print("Packet dropped by firewall")
                 pkt.status = "done"
@@ -1892,8 +1953,10 @@ class Device(ItemBase):
         # If we get here, it did not work.  No route to host.
         # right now, we blow up.  We need to deal with this with a bit more grace.  Passing the error back to the user
         pkt.status = "failed"
-        logging.info(
-            f"Device.send_packet: Giving 'No Route to host' from {self.hostname} when looking for {pkt.destination_ip}"
+        logger.info(
+            "Device.send_packet: Giving 'No Route to host' from %s when looking for %s",
+            self.hostname,
+            pkt.destination_ip,
         )
         session.print("No route to host")
 
@@ -1906,7 +1969,7 @@ class Device(ItemBase):
         msg = f"Sending packet out {self.mytype}; {self.hostname}"
         if inbound_nic is not None:
             msg = f"{msg} coming in from {inbound_nic.name}"
-        logging.debug(msg)
+        logger.debug(msg)
 
         # We loop through all nics. (minus the one we came in from), unless
         # destination MAC is already known.
@@ -1924,31 +1987,30 @@ class Device(ItemBase):
                 inbound_nic
                 and inbound_nic.uniqueidentifier == device_nic.uniqueidentifier
             ):
-                logging.debug(f"skipping port we came in on: {inbound_nic.name}")
+                logger.debug("skipping port we came in on: %s", inbound_nic.name)
                 continue
             # we duplicate the packet and send it out each port-type
             # find the link connected to the port
-            # logging.debug(f"#### device type is {self.mytype} nic {n.type}")
             if device_nic.type not in ("port", "wport") and self.mytype not in (
                 "wap",
                 "wbridge",
                 "wrepeater",
             ):
                 # we do not send packets out eth, vpn, etc.  We do send it out wap and wbridge eth ports
-                # logging.debug ("  No.  Not sent out port"
-                # logging.debug("   skipped")
                 continue
             connected_link = device_nic.get_connected_link()
             if connected_link is not None and (
                 inbound_nic is None
                 or inbound_nic.uniqueidentifier != device_nic.uniqueidentifier
             ):
-                logging.debug(
-                    f"Sending packet out port: {device_nic.name} {device_nic.type}"
+                logger.debug(
+                    "Sending packet out port: %s %s",
+                    device_nic.name,
+                    device_nic.type,
                 )
                 # We have a network wire connected to the NIC.  Send the packet out
                 # if it is a switch-port, then we check first if we know where the packet goes - undone
-                if onlyport == "" or onlyport == device_nic.name:
+                if onlyport in {"", device_nic.name}:
                     tpacket = packet.Packet(deepcopy(pkt.json))
                     # Update location to outgoing link.
                     tpacket.packet_location = connected_link.get("hostname")
@@ -1968,14 +2030,14 @@ class Device(ItemBase):
             return True
 
     def _send_out_vpn(self, dest, key, pkt):
-    # def VPN(src, dest, key, opacket):
+        # def VPN(src, dest, key, opacket):
         """Generate a VPN packet, starting at the srcdevice and destined for the destination device
         Args:
             dest:dstDevice (also works with a hostname)
             key:the encryption key; must be the same at both ends of the VPN
             packet:the packet being tunneled
         """
-        logging.debug(f"Sending packet to VPN connection: {pkt}")
+        logger.debug("Sending packet to VPN connection: %s", pkt)
         nPacket = self.create_packet(dest, "tunnel")
         if nPacket is None:
             # Kill original packet.
@@ -2012,6 +2074,7 @@ def buildGlobalMACList():
                 session.maclist.append(onemac)
     # print("Built maclist")
     # print(maclist)
+    session.arp_is_stale = False
     return session.maclist
 
 
@@ -2023,8 +2086,9 @@ def globalArpLookup(ip):
     Returns:
         The MAC address corresponding to the IP as a string or None.
     """
-    logging.debug(f"Looking up '{ip}' in global ARP.")
-    buildGlobalMACList()
+    logger.debug("Looking up '%s' in global ARP.", ip)
+    if session.arp_is_stale:
+        buildGlobalMACList()
     if isinstance(ip, str):
         if ip == "0.0.0.0":
             return None  # Never find a mac for this.  Possible many devices would match and it it not a valid IP
@@ -2033,28 +2097,27 @@ def globalArpLookup(ip):
     else:
         if packet.isEmpty(str(ip)):
             return None  # Never find a mac for this.  Possible many devices would match and it it not a valid IP
-    logging.debug(f"IP converted to {ip}")
+    logger.debug("IP converted to %s", ip)
     for oneMac in session.maclist:
         # print ("globalARP: comparing: " + packet.justIP(oneMac['ip']) + " to " + packet.justIP(ip))
         if packet.justIP(oneMac["ip"]) == packet.justIP(ip):
-            logging.debug(f"Found matching MAC: {oneMac}")
+            logger.debug("Found matching MAC: %s", oneMac)
             return oneMac["mac"]
-    logging.info(f"No MAC found for {ip}")
+    logger.info("No MAC found for %s", ip)
     return None
 
 
 def devicename_from_mac(mac: str):
-    buildGlobalMACList()
+    if session.arp_is_stale:
+        buildGlobalMACList()
     for oneMac in session.maclist:
         if packet.justIP(oneMac["mac"]) == packet.justIP(mac):
             # we found the IP
             tip = oneMac["ip"]
-            # logging.debug(f"found IP for mac: {tip} {mac}")
             tdevice = session.puzzle.device_from_ip(packet.justIP(tip))
             if tdevice is not None:
-                # logging.debug(f"found mac address: {mac} at device {tdevice.get('hostname')}")
                 return tdevice.get("hostname")
-    logging.debug(f"could not find host for mac: {mac}")
+    logger.debug("could not find host for mac: %s", mac)
     return ""
 
 
@@ -2093,7 +2156,7 @@ def ensureHostname(item):
     newitem = session.puzzle.device_from_name(item)
     if newitem is None:
         # somehow it was an invalid hostname
-        logging.error("Error: invalid hostname passed to ensureHostname.")
+        logger.error("Invalid hostname passed to ensureHostname.")
         return None
     return hostname
 
@@ -2104,10 +2167,7 @@ def ping(src, dest):
         src:srcDevice (also works with a hostname)
         dest:dstDevice (also works with a hostname)
     """
-    if isinstance(src, Device):
-        src_obj = src
-    else:
-        src_obj = Device(src)
+    src_obj = src if isinstance(src, Device) else Device(src)
     nPacket = src_obj.create_packet(dest, "ping")
     if nPacket is None:
         # The problem should have been logged and the user informed in the
@@ -2124,15 +2184,8 @@ def traceroute(src, dest, newTTL=1):
         src:srcDevice (also works with a hostname)
         dest:dstDevice (also works with a hostname)
     """
-    if isinstance(src, Device):
-        src_obj = src
-    else:
-        src_obj = Device(src)
-
-    if isinstance(dest, Device):
-        dest_obj = dest
-    else:
-        dest_obj = Device(dest)
+    src_obj = src if isinstance(src, Device) else Device(src)
+    dest_obj = dest if isinstance(dest, Device) else Device(dest)
 
     nPacket = src_obj.create_packet(dest_obj.json, "traceroute-request")
     nPacket.ttl = newTTL  # This is the secret to the traceroute.
@@ -2143,8 +2196,10 @@ def traceroute(src, dest, newTTL=1):
         "origDHostname": dest_obj.hostname,
         "origDestIP": nPacket.destination_ip,
     }
-    logging.info(
-        f"Starting traceroute packet from {src_obj.hostname} to {dest_obj.hostname}"
+    logger.info(
+        "Starting traceroute packet from %s to %s",
+        src_obj.hostname,
+        dest_obj.hostname,
     )
     src_obj.send_packet(nPacket)
     nPacket.add_to_packet_list()

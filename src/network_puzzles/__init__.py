@@ -55,10 +55,12 @@ if args.filename:
 
 logging.basicConfig(
     level=log_level,
-    format="%(levelname)s:%(filename)s:%(lineno)s:%(message)s",
+    format="%(levelname)s:%(name)s:%(lineno)s:%(message)s",
 )
+logger = logging.getLogger(__name__)
+logger.setLevel(log_level)
 
-logging.debug(f"App: {log_level=}")
-logging.debug(f"App: {sys.argv=}")
-logging.info(f"App: system locale: {session.locale}")
-logging.info(f"App: UI language: {session.lang}")
+logger.debug("App: log_level=%s", log_level)
+logger.debug("App: sys.argv=%s", sys.argv)
+logger.info("App: system locale: %s", session.locale)
+logger.info("App: UI language: %s", session.lang)

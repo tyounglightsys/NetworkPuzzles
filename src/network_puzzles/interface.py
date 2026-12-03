@@ -1,3 +1,4 @@
+import contextlib
 import ipaddress
 from copy import deepcopy
 
@@ -26,7 +27,7 @@ class Interface(ItemBase):
         return self.ip_obj.address
 
     @property
-    def ip_data(self) -> dict:
+    def ip_data(self):
         return self.json.get("myip")
 
     @ip_data.setter
@@ -40,14 +41,12 @@ class Interface(ItemBase):
         return self._ip_obj
 
     @property
-    def ipaddress(self) -> dict:
+    def ipaddress(self):
         if self._ipaddress is None:
-            try:
+            with contextlib.suppress(ValueError):
                 self._ipaddress = ipaddress.ip_interface(
                     f"{self.ip_obj.address}/{self.ip_obj.netmask}"
                 )
-            except ValueError:
-                pass
         return self._ipaddress
 
     @property
@@ -55,7 +54,7 @@ class Interface(ItemBase):
         return self.ip_obj.netmask
 
     @property
-    def nicname(self) -> str:
+    def nicname(self) -> str | None:
         return self.json.get("nicname")
 
     @nicname.setter
@@ -84,7 +83,7 @@ class IpAddress(ItemBase):
         super().__init__(json_data)
 
     @property
-    def address(self) -> str:
+    def address(self) -> str | None:
         return self.json.get("ip")
 
     @address.setter
@@ -92,7 +91,7 @@ class IpAddress(ItemBase):
         self.json["ip"] = value
 
     @property
-    def netmask(self) -> str:
+    def netmask(self) -> str | None:
         return self.json.get("mask")
 
     @netmask.setter
@@ -100,7 +99,7 @@ class IpAddress(ItemBase):
         self.json["mask"] = value
 
     @property
-    def gateway(self) -> str:
+    def gateway(self) -> str | None:
         return self.json.get("gateway")
 
     @gateway.setter

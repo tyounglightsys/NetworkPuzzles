@@ -2,8 +2,7 @@ import json
 import unittest
 
 from network_puzzles import device, puzzle, session, ui
-
-from . import PUZZLES_DIR
+from network_puzzles.vars import PUZZLES_DIR
 
 
 class TestCreateItems(unittest.TestCase):
@@ -18,9 +17,9 @@ class TestCreateItems(unittest.TestCase):
         self.assertFalse(session.puzzle.createLink(["pc1", "net_switch0"]))
 
     def test_createlink_good(self):
-        prev_ct = len([i for i in session.puzzle.links])
+        prev_ct = len(list(session.puzzle.links))
         result = session.puzzle.createLink(["pc0", "net_switch0"])
-        ct = len([i for i in session.puzzle.links])
+        ct = len(list(session.puzzle.links))
         self.assertTrue(result)
         self.assertEqual(prev_ct + 1, ct)
 
@@ -45,11 +44,11 @@ class TestListItemsJson(unittest.TestCase):
 
     def test_alldevices(self):
         devices = self.network.get("device")
-        self.assertEqual(len(devices), len([d for d in session.puzzle.devices]))
+        self.assertEqual(len(devices), len(list(session.puzzle.devices)))
 
     def test_alllinks(self):
         links = self.network.get("link")
-        self.assertEqual(len(links), len([i for i in session.puzzle.links]))
+        self.assertEqual(len(links), len(list(session.puzzle.links)))
 
     def test_alltests(self):
         tests = self.network.get("nettest")
@@ -76,15 +75,15 @@ class TestListItemsTypes(unittest.TestCase):
         ui.CLI()  # populate session variables
 
     def test_devices(self):
-        for puz in session.puzzlelist:
-            p = puzzle.Puzzle(puz.get("EduNetworkBuilder").get("Network"))
+        for c in puzzle.puzzle_choice_data():
+            p = puzzle.Puzzle(puzzle.get_puzzle(c["name"]))
             devs = p.devices
             for dev in devs:
                 self.assertIsInstance(dev, dict)
 
     def test_links(self):
-        for puz in session.puzzlelist:
-            p = puzzle.Puzzle(puz)
+        for c in puzzle.puzzle_choice_data():
+            p = puzzle.Puzzle(puzzle.get_puzzle(c["name"]))
             links = p.links
             for link in links:
                 self.assertIsInstance(link, dict)

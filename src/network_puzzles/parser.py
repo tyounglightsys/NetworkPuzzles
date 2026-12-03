@@ -1,5 +1,6 @@
 # This file will be the main parser.  We will pass commands to the puzzle through this.
 # Most interaction with the puzzle, making changes or doing actions, will go through this
+import contextlib
 import copy
 import ipaddress
 import logging
@@ -7,6 +8,8 @@ import sys
 
 from network_puzzles import device, link, nic, packet, puzzle, session
 from network_puzzles.interface import GENERIC_IP4
+
+logger = logging.getLogger(__name__)
 
 
 class Parser:
@@ -18,14 +21,12 @@ class Parser:
         pattern = None
         if len(args) > 0:
             pattern = args[0]
-            try:
+            with contextlib.suppress(ValueError):
                 # If it is just a number, look for that level. int(pattern)
-                # throws a ValueError Exception if it fails, so we catch
-                # that specific exception below.
+                # throws a ValueError Exception if it fails, so we suppress
+                # that specific exception.
                 pattern = "Level" + str(int(pattern))
-            except ValueError:
-                # otherwise, leave the pattern alone
-                pass
+
             if not pattern.startswith(".*"):
                 pattern = r".*" + pattern
             if not pattern.endswith(".*"):
@@ -41,7 +42,6 @@ class Parser:
         sys.exit(code)
 
     def open_puzzle(self, args):
-        # logging.debug(f"{args=}")
         retval = 1
         if 0 < len(args) < 3:
             puz = puzzle.choosePuzzle(*args)
@@ -62,9 +62,9 @@ class Parser:
         if command is not None and command.startswith("#") or len(command) == 0:
             # Ignore empty commands and comments; usually coming from the
             # testing files.
-            logging.info("Ignoring non-command.")
+            logger.info("Ignoring non-command.")
             return
-        logging.debug(f"{command=}")
+        logger.debug("command=%s", command)
 
         previous_state_json = None
         if session.puzzle is not None and fromuser:
@@ -94,7 +94,7 @@ class Parser:
 
         # Ignore extra args due to repeated spaces.
         args = [a for a in args if len(a) > 0]
-        logging.debug(f"{cmd=}; {args=}")
+        logger.debug("cmd=%s; args=%s", cmd, args)
 
         match cmd:
             case "create":
@@ -108,7 +108,7 @@ class Parser:
             case "load" | "open":
                 retval = self.open_puzzle(args)
                 # If debugging, show what we just loaded.
-                if logging.getLogger().level < logging.WARNING:
+                if logger.isEnabledFor(logging.INFO):
                     self.show_info(["puzzle"])
             case "delete":
                 retval = self.delete_item(args)
@@ -161,6 +161,7 @@ class Parser:
             current_json = copy.deepcopy(session.puzzle.json)
             lastcmd = session.undolist.pop()
             session.puzzle.json = lastcmd.get("puzzle_json")
+            session.arp_is_stale = True
             session.print(f"Undoing: {lastcmd.get('line')}")
             # so we go back to the other state
             lastcmd["puzzle_json"] = current_json
@@ -173,6 +174,7 @@ class Parser:
             current_json = copy.deepcopy(session.puzzle.json)
             lastcmd = session.redolist.pop()
             session.puzzle.json = lastcmd.get("puzzle_json")
+            session.arp_is_stale = True
             session.print(f"Redoing: {lastcmd.get('line')}")
             # so we go back to the other state
             lastcmd["puzzle_json"] = current_json
@@ -253,9 +255,9 @@ class Parser:
                     f"Successfully replaced {item.get('hostname')}.",
                 )
 
+                session.arp_is_stale = True
                 session.print(f"Successfully replaced {item['hostname']}")
                 session.print(f"{item['hostname']} left in an off state")
-                # raise NotImplementedError
             else:  # it is something that does not exist
                 raise ValueError(f"Not a valid item: {args[0]}")
         if len(args) == 2:
@@ -275,6 +277,7 @@ class Parser:
                             # reset them all to nothing - the default
                             iface.ip_obj.address = "0.0.0.0"
                             iface.ip_obj.netmask = "0.0.0.0"
+                session.arp_is_stale = True
 
             else:  # it is something that does not exist
                 raise ValueError(f"Not a valid item: {args[0]}")
@@ -417,7 +420,7 @@ class Parser:
             session.print(" example: delete pc0")
             session.print(" example: delete pc0_link_net_switch0")
             return False
-        logging.debug(f"parser.Parser.delete_item({args[0]})")
+        logger.debug("parser.Parser.delete_item(%s)", args[0])
         target_device = session.puzzle.device_from_name(args[0])
         if target_device is None:
             target_device = session.puzzle.link_from_name(args[0])
@@ -436,7 +439,7 @@ class Parser:
             session.print(" example: route firewall0 add 192.168.2.0/24 192.168.50.1")
             session.print(" example: route firewall0 del 192.168.2.0/24 192.168.50.1")
             return False
-        logging.debug(f"parser.Parser.change_route({args[0]})")
+        logger.debug("parser.Parser.change_route(%s)", args[0])
         hostname = args[0].lower()
         command = args[1].lower()
         target = args[2]
@@ -468,7 +471,7 @@ class Parser:
             session.print(" example: firewall wrouter0 add eth0:1 eth1 drop")
             session.print(" example: firewall wrouter0 remove eth0:1 eth1 drop")
             return False
-        logging.debug(f"parser.Parser.process_firewall({args[0]})")
+        logger.debug("parser.Parser.process_firewall(%s)", args[0])
         target_device = session.puzzle.device_from_name(args[0])
         if target_device is None:
             session.print(
@@ -506,17 +509,17 @@ class Parser:
         if len(args) == 0:
             # Just the show command.  List all the devices
             session.print(session.puzzle.json.get("name"))
-            devicelist = [d for d in session.puzzle.devices]
+            devicelist = list(session.puzzle.devices)
             if len(devicelist) > 0:
                 session.print("----devices----")
             for one in devicelist:
                 session.print(one["hostname"])
-            linklist = [k for k in session.puzzle.links]
+            linklist = list(session.puzzle.links)
             if len(linklist) > 0:
                 session.print("----links----")
             for one in linklist:
                 if one["hostname"] is None:
-                    logging.error(f"hostname is None. About to explode: {one}")
+                    logger.error("hostname is None. About to explode: %s", one)
                 if one.get("linktype") == "wireless":
                     session.print(
                         f"{one['hostname']} distance: {link.Link(one).distance:.2f}"
@@ -561,6 +564,16 @@ class Parser:
             if args[0].lower() == "history":
                 for oneline in session.history:
                     session.print(oneline)
+                return
+            if args[0].lower() == "arp":
+                maclist = (
+                    device.buildGlobalMACList()
+                    if session.arp_is_stale
+                    else session.maclist
+                )
+                session.print("----Global ARP----")
+                for entry in maclist:
+                    session.print(f"{entry['ip']} - {entry['mac']}")
                 return
             if args[0].lower() == "undo":
                 for oneline in session.undolist:
@@ -698,8 +711,10 @@ class Parser:
             return False
         # Mark test as completed.
         gw_obj = device.Device(gw_json)
-        logging.debug(
-            f"setting {dev_obj.hostname} NeedsDefaultGW to {gw_obj.hostname} as solved"
+        logger.debug(
+            "setting %s NeedsDefaultGW to %s as solved",
+            dev_obj.hostname,
+            gw_obj.hostname,
         )
         session.puzzle.mark_test_as_completed(
             dev_obj.hostname,
@@ -728,20 +743,21 @@ class Parser:
                 )
                 return False
             # We specify a nic.  Should be wlan
-            if tnic.type == "vpn" or tnic.type == "wlan" or tnic.type == "wport":
+            if tnic.type in {"vpn", "wlan", "wport"}:
                 tnic.encryption_key = newkey
         else:
             # We are setting the encryption on a WAP, hopefully
             didsomething = False
             for onenic in dev_obj.nics_data:
                 tnic = nic.Nic(onenic)
-                if tnic.type == "wport" or tnic.type == "wlan":
+                if tnic.type in {"wport", "wlan"}:
                     tnic.encryption_key = newkey
                     didsomething = True
             if didsomething:
                 session.print(f"Key on {dev_obj.hostname} set to {newkey}")
 
     def set_ssid(self, dev_obj: device.Device, nicname, newssid):
+        valid_types = {"wport", "wlan"}
         # set encryption, used on VPNs and wireless links
         if dev_obj is None:
             return False
@@ -756,14 +772,14 @@ class Parser:
                     "Cannot change the ssid on this nic.  Puzzle has it locked."
                 )
                 return False
-            if tnic.type == "wport" or tnic.type == "wlan":
+            if tnic.type in valid_types:
                 tnic.ssid = newssid
         else:
             # We are setting the encryption on a WAP, hopefully
             didsomething = False
             for onenic in dev_obj.nics_data:
                 tnic = nic.Nic(onenic)
-                if tnic.type == "wport" or tnic.type == "wlan":
+                if tnic.type in valid_types:
                     tnic.ssid = newssid
                     didsomething = True
             if didsomething:
@@ -816,6 +832,7 @@ class Parser:
                 session.print(f"Setting {dev_obj.hostname}:{nicname} to: {ip}/{mask}")
                 interface["myip"]["ip"] = ip
                 interface["myip"]["mask"] = mask
+                session.arp_is_stale = True
                 session.puzzle.check_local_IP_test(dev_obj.json)
             else:
                 session.print(f"Could not find Nic: {nicname}")
@@ -825,7 +842,12 @@ class Parser:
             return False
 
     def set_position_value(self, dev_obj, x_in, y_in):
-        logging.debug(f"set_position_value: {dev_obj.hostname=}; {x_in=}; {y_in=}")
+        logger.debug(
+            "set_position_value: dev_obj.hostname=%s; x_in=%s; y_in=%s",
+            dev_obj.hostname,
+            x_in,
+            y_in,
+        )
         x = int(x_in.replace(",", "")) + 0
         y = int(y_in.replace(",", "")) + 0
         if not session.puzzle.item_can_be_moved_here(dev_obj.hostname, x, y):
@@ -845,7 +867,7 @@ class Parser:
             if dev_obj.is_invisible:
                 dev_obj.is_invisible = False
                 # TODO: We need a callback here to tell the gui to redraw.
-            logging.debug(f"{dev_obj.is_invisible=}")
+            logger.debug("dev_obj.is_invisible=%s", dev_obj.is_invisible)
             # if any of the links connected to the switch were hidden/invisible, draw them
             for onenic in dev_obj.nics_data:
                 n = nic.Nic(onenic)
@@ -855,7 +877,9 @@ class Parser:
                     and onelink.get("isinvisible", "").lower() == "true"
                 ):
                     onelink["isinvisible"] = "False"
-                    logging.debug(f"{onelink.get('isinvisible')=}")
+                    logger.debug(
+                        "onelink.get('isinvisible')=%s", onelink.get("isinvisible")
+                    )
                     # TODO: We need a callback here to tell the gui to redraw.
 
     def set_power_value(self, dev_obj, value):
@@ -872,8 +896,9 @@ class Parser:
             ) or session.puzzle.item_needs_ups(dev_obj.hostname):
                 dev_obj.powered_on = True  # make sure it is powered off
                 dev_obj.blown_up = True
-                session.print(f"{dev_obj.hostname} exploded")
-                logging.info(f"{dev_obj.hostname} exploded")
+                msg = f"{dev_obj.hostname} exploded"
+                session.print(msg)
+                logger.info(msg)
                 return
             else:
                 dev_obj.powered_on = False
@@ -919,7 +944,7 @@ class Parser:
                 )
                 return False
 
-        logging.debug(f"{name=}; {prop=}, {values=}")
+        logger.debug("name=%s; prop=%s, values=%s", name, prop, values)
         match prop:
             case "power":
                 self.set_power_value(dev_obj, values[0])

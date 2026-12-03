@@ -9,6 +9,8 @@ from network_puzzles import session
 from network_puzzles.gui.headless import handle_dp as dp
 from network_puzzles.gui.labels import ToolTip
 
+logger = logging.getLogger(__name__)
+
 
 class ThemedButton(Button):
     LONG_PRESS_THRESHOLD = 0.4
@@ -113,7 +115,7 @@ class ThemedButton(Button):
             return
         self.tooltip_text = self.info
         if self.tooltip_anchor is None:
-            logging.warning(f"Buttons: {self} has no tooltip_anchor!")
+            logger.warning("Buttons: %s has no tooltip_anchor!", self)
             return
         if self.tooltip not in self.tooltip_anchor.children:
             self.tooltip_anchor.add_widget(self.tooltip)
@@ -124,7 +126,7 @@ class ThemedButton(Button):
         x = self.x + self.width + sp
         y = self.y + self.height - self.tooltip.height
         if self.tooltip_anchor is None:
-            logging.warning(f"Buttons: {self} has no tooltip_anchor!")
+            logger.warning("Buttons: %s has no tooltip_anchor!", self)
             return (x, y)
         if x + self.tooltip.width > self.tooltip_anchor.width:
             # Put the tooltip to the left if not enough room to the right.
