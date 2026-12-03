@@ -522,7 +522,7 @@ class Device(ItemBase):
                     # We found it.  Use it.
                     logger.debug(
                         " Adding nic and interface to routeRec: %s",
-                       localInterface,
+                        localInterface,
                     )
                     new_route.interface = localInterface
                     break
@@ -1283,10 +1283,10 @@ class Device(ItemBase):
         # If it is a request and this is a DHCP server, serve an IP back.
         if pkt.packettype == "dhcp-request":
             if self.serves_dhcp and self.is_dhcp and self.dhcp_range:
-                    session.print(f"Arrived at DHCP server: {self.hostname}")
-                    self._make_dhcp_response(pkt, inbound_nic)
-                    pkt.status = "done"
-                    return True
+                session.print(f"Arrived at DHCP server: {self.hostname}")
+                self._make_dhcp_response(pkt, inbound_nic)
+                pkt.status = "done"
+                return True
         # If it is a DHCP answer, update the device IP address.
         elif pkt.packettype == "dhcp-response":
             if pkt.destination_mac == inbound_nic.mac and inbound_nic.uses_dhcp is True:
@@ -1377,7 +1377,10 @@ class Device(ItemBase):
                     pkt.destination_mac
                 ):
                     # we continue.  This packet is not stopping here.
-                    logger.info("Forwarding broadcast packet; pkt.destination_mac=%s", pkt.destination_mac)
+                    logger.info(
+                        "Forwarding broadcast packet; pkt.destination_mac=%s",
+                        pkt.destination_mac,
+                    )
                     pkt.status = "good"
                 else:
                     logger.debug("decided packet is finished.  Marking it done")
@@ -1645,7 +1648,7 @@ class Device(ItemBase):
                     )
                     tNic = self.nic_from_ip(str(oneSip))
                     if tNic is not None:
-                        logger.debug(" nictype %s",  tNic.get('nictype')[0])
+                        logger.debug(" nictype %s", tNic.get('nictype')[0])
                         if tNic.get("nictype")[0] == "vpn":
                             continue  # We do not find a machine across the VPN
                     return oneDip
@@ -2028,7 +2031,7 @@ class Device(ItemBase):
             return True
 
     def _send_out_vpn(self, dest, key, pkt):
-    # def VPN(src, dest, key, opacket):
+        # def VPN(src, dest, key, opacket):
         """Generate a VPN packet, starting at the srcdevice and destined for the destination device
         Args:
             dest:dstDevice (also works with a hostname)

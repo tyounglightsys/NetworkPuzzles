@@ -213,7 +213,6 @@ class Nic(ItemBase):
                         "Packet was masqueraded. Switching it back %s -> %s",
                         connection_info['src'],
                         connection_info['masqsrc'],
-                        
                     )
                     pkt.destination_ip = connection_info["masqsrc"]
             else:

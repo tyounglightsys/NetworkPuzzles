@@ -36,11 +36,11 @@ class TestPackets(unittest.TestCase):
                 if str(p.source_ip).split("/")[0] in src_ips and (
                     not ping_started and p.status == "good"
                 ):
-                        ping_started = True
+                    ping_started = True
                 # If packet source_ip is in dst dev IPs, consider the response started.
                 if str(p.source_ip).split("/")[0] in dst_ips and (
                     not response_started and p.status == "good"
                 ):
-                        response_started = True
+                    response_started = True
         self.assertTrue(ping_started)
         self.assertTrue(response_started)

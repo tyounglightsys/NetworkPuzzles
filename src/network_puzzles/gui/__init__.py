@@ -350,7 +350,6 @@ class NetworkPuzzlesApp(App):
         # handler stops Kivy from running the other on_resize handlers.
         self._redraw_after_resize()
 
-
     def _print_stats(self, *args, grid=False):
         if grid:
             show_grid(self)

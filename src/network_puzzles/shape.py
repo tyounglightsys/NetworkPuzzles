@@ -5,7 +5,6 @@ from network_puzzles.core import ItemBase
 
 
 class Shape(ItemBase):
-
     def __init__(self, json_data=None):
         EMPTY_SHAPE_JSON = {
             "name": "ShapeName",

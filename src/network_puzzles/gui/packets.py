@@ -8,7 +8,6 @@ logger = logging.getLogger(__name__)
 
 
 class GuiPacket(Widget):
-
     def __init__(self, base_packet=None, **kwargs):
         self.COLORS = {
             "dhcp": (237 / 255, 51 / 255, 59 / 255),  # red:#ED333B

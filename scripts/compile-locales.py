@@ -1,12 +1,15 @@
 #!/usr/bin/env python3
 """Compile gettext .po files to .mo files (cross-platform; no GNU gettext needed)."""
+
 import sys
 from pathlib import Path
 
 from babel.messages.mofile import write_mo
 from babel.messages.pofile import read_po
 
-LOCALE_DIR = Path(__file__).resolve().parents[1] / "src/network_puzzles/resources/locale"
+LOCALE_DIR = (
+    Path(__file__).resolve().parents[1] / "src/network_puzzles/resources/locale"
+)
 DOMAIN = "networkpuzzles"
 
 errors = 0

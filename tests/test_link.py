@@ -15,9 +15,7 @@ class TestLinkProperties(unittest.TestCase):
             self.data = json.load(f).get("EduNetworkBuilder").get("Network")
 
     def test_link_ct(self):
-        self.assertEqual(
-            len(self.data.get("link")), len(list(self.app.puzzle.links))
-        )
+        self.assertEqual(len(self.data.get("link")), len(list(self.app.puzzle.links)))
 
     def test_dest(self):
         dests = [link.Link(k).dest for k in self.app.puzzle.links]

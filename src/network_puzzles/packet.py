@@ -25,7 +25,6 @@ PACKET_TYPES = (
 
 
 class Packet(ItemBase):
-
     def __init__(self, json_data=None):
         EMPTY_PACKET_JSON = {
             "packettype": "",

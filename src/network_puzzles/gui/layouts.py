@@ -346,12 +346,12 @@ class PuzzleLayout(RelativeLayout):
                         self.chosen_pos = self.to_widget(*touch.pos)
                     return True
                 elif hasattr(self, "chosen_device") and len(touch.grab_list) == 0:
-                        # User clicked on empty space while choosing device;
-                        # cancel addition of new link (the only reason for
-                        # device selection).
-                        # NOTE: Event is allowed to propagate because there are
-                        # no other widgets
-                        self.reset_link_addition()
+                    # User clicked on empty space while choosing device;
+                    # cancel addition of new link (the only reason for
+                    # device selection).
+                    # NOTE: Event is allowed to propagate because there are
+                    # no other widgets
+                    self.reset_link_addition()
                 # NOTE: The touch has to be explicitly passed on so that child
                 # widgets can receive it; e.g. so that Device buttons are able
                 # to be "pressed".

@@ -86,7 +86,7 @@ class PuzzlesRecView(AppRecView):
                     "text": _("Level {level}: {title}").format(
                         level=c["level"], title=c["title"]
                     ),
-                    "data": name
+                    "data": name,
                 }
             )
         self.data = data

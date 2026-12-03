@@ -1,4 +1,4 @@
-""" All the functions needed for reading the EduNetwork Puzzle file and getting information from it"""
+"""All the functions needed for reading the EduNetwork Puzzle file and getting information from it"""
 
 import contextlib
 import copy
@@ -297,7 +297,9 @@ class Puzzle(ItemBase):
         for onerecord in self.allPingTests():
             logger.debug("Looking at registered pings: %s", onerecord)
             if onerecord["result"] == "failed":
-                logger.debug("Failed Ping: %s %s", onerecord['source'], onerecord['dest'])
+                logger.debug(
+                    "Failed Ping: %s %s", onerecord['source'], onerecord['dest']
+                )
                 session.puzzle.mark_test_as_completed(
                     onerecord["source"],
                     onerecord["dest"],
@@ -467,10 +469,7 @@ class Puzzle(ItemBase):
                                 oneshape.name,
                             )
                             calcs = f"{newy} + {mydevice.size} = {newy + mydevice.size} {max(sy, dy)} ( {sy} {dy} )"
-                            logger.debug(
-                                "y is larger than the max: %s",
-                                calcs
-                            )
+                            logger.debug("y is larger than the max: %s", calcs)
                             return False
 
         return True
@@ -620,15 +619,21 @@ class Puzzle(ItemBase):
                         # We could not find the record.  This should never happen.  For now, blow up
                         logger.error("Bad Link: %s", current_link)
                         logger.error("Direction = %s", pkt.direction)
-                        raise PuzzleException("Could not find the endpoint of the link.")
+                        raise PuzzleException(
+                            "Could not find the endpoint of the link."
+                        )
                     dest_nic = end_nics[1]
                     # We are here. Call a function on the device to start the
                     # packet entering the device.
                     dev_data = session.puzzle.device_from_uid(dest_nic.my_id.host_id)
                     if dev_data is None:
-                        raise PuzzleException(f"Device not found for NIC: {dest_nic.name}")
+                        raise PuzzleException(
+                            f"Device not found for NIC: {dest_nic.name}"
+                        )
                     dst_dev = device.Device(dev_data)
-                    logger.debug("Packet: Arrived at: %s:%s", dst_dev.hostname, dest_nic)
+                    logger.debug(
+                        "Packet: Arrived at: %s:%s", dst_dev.hostname, dest_nic
+                    )
                     dst_dev.accept_packet(pkt, dest_nic)
 
             if pkt.packet_location == "":
@@ -1016,7 +1021,6 @@ class Puzzle(ItemBase):
                     items.append(item)
         return items
 
-
     def _item_by_attrib(
         self, items: Iterable[dict[str, Any] | None], attrib: str, value: str
     ) -> dict[str, Any] | None:
@@ -1129,7 +1133,9 @@ def filter_items(items: list, pattern: str | None, json_files: bool = False) -> 
 
 
 def puzzle_file_paths() -> list:
-    return [f for f in PUZZLES_DIR.iterdir() if f.is_file() and f.name.startswith("Level")]
+    return [
+        f for f in PUZZLES_DIR.iterdir() if f.is_file() and f.name.startswith("Level")
+    ]
 
 
 def puzzle_choice_data() -> list:
@@ -1179,7 +1185,7 @@ def choosePuzzleFromName(name: str):
     Args:
         name: string - The puzzle name, matching case and everything, of the puzzle we want to select
     """
-    
+
     for c in puzzle_choice_data():
         if name == c["name"]:
             return get_puzzle(name)

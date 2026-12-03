@@ -842,7 +842,12 @@ class Parser:
             return False
 
     def set_position_value(self, dev_obj, x_in, y_in):
-        logger.debug("set_position_value: dev_obj.hostname=%s; x_in=%s; y_in=%s", dev_obj.hostname, x_in, y_in)
+        logger.debug(
+            "set_position_value: dev_obj.hostname=%s; x_in=%s; y_in=%s",
+            dev_obj.hostname,
+            x_in,
+            y_in,
+        )
         x = int(x_in.replace(",", "")) + 0
         y = int(y_in.replace(",", "")) + 0
         if not session.puzzle.item_can_be_moved_here(dev_obj.hostname, x, y):
@@ -872,7 +877,9 @@ class Parser:
                     and onelink.get("isinvisible", "").lower() == "true"
                 ):
                     onelink["isinvisible"] = "False"
-                    logger.debug("onelink.get('isinvisible')=%s", onelink.get("isinvisible"))
+                    logger.debug(
+                        "onelink.get('isinvisible')=%s", onelink.get("isinvisible")
+                    )
                     # TODO: We need a callback here to tell the gui to redraw.
 
     def set_power_value(self, dev_obj, value):
