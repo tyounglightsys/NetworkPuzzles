@@ -515,7 +515,7 @@ class Puzzle(ItemBase):
         # The link name looks like: pc0_link_pc1
         result = session.puzzle.link_from_name(srcstr + "_link_" + dststr)
         if result is not None:
-            logger.warning("link exists, %s", result.get('hostname'))
+            logger.debug("link exists, %s", result.get('hostname'))
             return result
         result = session.puzzle.link_from_name(dststr + "_link_" + srcstr)
         if result is not None:

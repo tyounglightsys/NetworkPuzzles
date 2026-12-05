@@ -7,7 +7,7 @@ from pathlib import Path
 APP_TITLE = "NetworkPuzzles"
 APP_MODULE = "network_puzzles"
 os.environ["KIVY_DESKTOP_PATH_ID"] = APP_TITLE
-os.environ["KIVY_LOG_MODE"] = "PYTHON"  # Kivy adds no handlers; our basicConfig rules
+os.environ.setdefault("KIVY_LOG_MODE", "PYTHON")  # Kivy adds no handlers; our basicConfig rules
 os.environ["KIVY_NO_ARGS"] = "1"  # let our argparse handle sys.argv, not Kivy
 
 
@@ -64,7 +64,7 @@ match OS:
     case _:  # fallback
         USER_DATA_DIR = Path.home() / APP_TITLE
 if not USER_DATA_DIR.is_dir():
-    USER_DATA_DIR.mkdir()
+    USER_DATA_DIR.mkdir(parents=True, exist_ok=True)
 
 
 class Session:

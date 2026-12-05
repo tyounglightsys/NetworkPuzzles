@@ -3,6 +3,7 @@ import os
 import subprocess
 import sys
 import traceback
+from pathlib import Path
 
 from kivy.config import Config
 
@@ -15,13 +16,14 @@ if session.device_type == "desktop":
     Config.set("input", "mouse", "mouse,disable_multitouch")
 elif session.device_type == "mobile":
     Config.set("kivy", "desktop", "0")
-Config.set("kivy", "window_icon", str(DATA_DIR / "resources" / "images" / "NBIcon.png"))
+Config.set("kivy", "window_icon", str(DATA_DIR / "resources" / "images" / "NPIcon.png"))
 
-# Do pyinstaller-specific setup.
+# Let Kivy resolve "#:include network_puzzles/gui/*.kv" no matter how the app is
+# launched (src/main.py, console script, snap, PyInstaller).
 from kivy.resources import resource_add_path
 
-if hasattr(sys, "_MEIPASS"):
-    resource_add_path(os.path.join(sys._MEIPASS))
+resource_add_path(str(Path(__file__).resolve().parents[2]))
+
 # Close pyinstaller splash.
 try:
     import pyi_splash  # pyright: ignore[reportMissingModuleSource]
@@ -232,9 +234,6 @@ class NetworkPuzzlesApp(App):
                 # Ref: https://stackoverflow.com/questions/26937325/restarting-an-app-in-kivy#26938131
                 logger.warning("Unhandled restart for %s", INSTALL_TYPE)
                 self.stop()
-            case "snap":
-                logger.warning("Unhandled restart for %s", INSTALL_TYPE)
-                self.stop()
             case "pyinstaller":
                 # Need to reset the PYI env during restart.
                 subprocess.Popen(
@@ -242,7 +241,7 @@ class NetworkPuzzlesApp(App):
                     env={**os.environ, "PYINSTALLER_RESET_ENVIRONMENT": "1"},
                 )
                 self.stop()
-            case "python":
+            case "python" | "snap":
                 subprocess.Popen([sys.executable, *sys.argv])
                 self.stop()
             case _:
