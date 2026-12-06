@@ -119,7 +119,7 @@ uv run ./scripts/run-tests.sh
 snapcraft                                         # builds network-puzzles_<version>_amd64.snap
 sudo snap install --dangerous ./network-puzzles_*_amd64.snap
 network-puzzles                                   # GUI; also try the app-menu launcher
-echo "load 2" | network-puzzles.cli               # CLI
+network-puzzles.cli                               # CLI
 ```
 
 ## Prerequisites

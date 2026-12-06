@@ -7,7 +7,8 @@ from pathlib import Path
 APP_TITLE = "NetworkPuzzles"
 APP_MODULE = "network_puzzles"
 os.environ["KIVY_DESKTOP_PATH_ID"] = APP_TITLE
-os.environ.setdefault("KIVY_LOG_MODE", "PYTHON")  # Kivy adds no handlers; our basicConfig rules
+# Kivy adds no handlers; our basicConfig rules
+os.environ.setdefault("KIVY_LOG_MODE", "PYTHON")
 os.environ["KIVY_NO_ARGS"] = "1"  # let our argparse handle sys.argv, not Kivy
 
 

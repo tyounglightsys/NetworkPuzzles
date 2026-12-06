@@ -7,6 +7,8 @@ from pathlib import Path
 
 from kivy.config import Config
 
+# Importing Kivy sets its logger to INFO; follow our own level (WARNING, or -v/-d) instead.
+logging.getLogger("kivy").setLevel(logging.getLogger("network_puzzles").level)
 from network_puzzles import session
 from network_puzzles.vars import DATA_DIR
 
@@ -148,7 +150,7 @@ class NetworkPuzzlesApp(App):
     def draw_puzzle(self, *args):
         """Clear puzzle layout area; draw all elements related to current puzzle."""
         if not self.ui.puzzle:
-            logger.warning("GUI: No puzzle is loaded.")
+            logger.debug("GUI: No puzzle is loaded.")
             return
 
         self.reset_display()
