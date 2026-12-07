@@ -33,13 +33,6 @@ jobs:
       - name: Install app python package
         run: pip install .
 
-      # # Cache Buildozer files.  # doesn't seem to speed anything up
-      # - name: Cache Buildozer global directory
-      #   uses: actions/cache@v6
-      #   with:
-      #     path: .buildozer_global
-      #     key: buildozer-global-${{ hashFiles('buildozer.spec') }} # Replace with your path
-
       - name: Ensure localization binaries
         run: pip install babel && python ./scripts/compile-locales.py
 
@@ -49,6 +42,12 @@ jobs:
           echo "Android versionCode: $code"
           echo "APP_ANDROID_NUMERIC_VERSION=$code" >> "$GITHUB_ENV"
 
+      - name: Cache Buildozer
+        uses: actions/cache@v6
+        with:
+          path: ~/.buildozer-docker
+          key: buildozer-${{ hashFiles('buildozer.spec') }}
+
       - name: Cache Gradle
         uses: actions/cache@v6
         with:
@@ -56,26 +55,30 @@ jobs:
           key: gradle-${{ hashFiles('buildozer.spec') }}
 
       - name: Build APK with Buildozer
+        # Original docker run command.
+        # ghcr.io/kivy/buildozer:latest android debug
         run: |
-          mkdir -p ~/.gradle-docker/init.d
+          mkdir -p ~/.gradle-docker/init.d ~/.buildozer-docker
           cp .github/gradle/init.d/maven-central-mirror.gradle ~/.gradle-docker/init.d/
-          # Original command, instead of --entrypoint bash ... below
-          # ghcr.io/kivy/buildozer:latest android debug
-          docker run --rm \
-            -v "$PWD":/home/user/hostcwd \
-            -v "$HOME/.gradle-docker":/home/user/.gradle \
-            -e APP_ANDROID_ACCEPT_SDK_LICENSE=1 \
-            -e APP_ANDROID_NUMERIC_VERSION \
-            --entrypoint bash \
-            ghcr.io/kivy/buildozer:latest -c '
-              set -e
-              SDK=/home/user/.buildozer/android/platform/android-sdk
-              # Workaround: buildozer picks build-tools 38.0.0-rc1 and requests it by the
-              # wrong name, so nothing is installed. Run once to download the SDK, install a
-              # stable build-tools, then build for real.
-              buildozer android debug || true
-              yes | "$SDK/tools/bin/sdkmanager" --sdk_root="$SDK" "build-tools;36.0.0"
-              buildozer android debug'
+          IMAGE=ghcr.io/kivy/buildozer:latest
+          SDK=/home/user/.buildozer/android/platform/android-sdk
+          buildozer() {
+            docker run --rm \
+              -v "$PWD":/home/user/hostcwd \
+              -v "$HOME/.gradle-docker":/home/user/.gradle \
+              -v "$HOME/.buildozer-docker":/home/user/.buildozer \
+              -e APP_ANDROID_ACCEPT_SDK_LICENSE=1 \
+              -e APP_ANDROID_NUMERIC_VERSION \
+              "$IMAGE" "$@"
+          }
+          # Workaround: buildozer picks build-tools 38.0.0-rc1 and requests it by the wrong
+          # name, so nothing gets installed. Pass 1 downloads the SDK (and fails at the aidl
+          # check); then install a stable build-tools; pass 2 builds.
+          buildozer android debug || true
+          docker run --rm -v "$HOME/.buildozer-docker":/home/user/.buildozer \
+            --entrypoint bash "$IMAGE" \
+            -c "yes | $SDK/tools/bin/sdkmanager --sdk_root=$SDK 'build-tools;36.0.0'"
+          buildozer android debug
 
       - id: artifact-name
         run: echo "artifact=$(basename "$(ls bin/*.apk | head -n1)")" >> "$GITHUB_OUTPUT"
