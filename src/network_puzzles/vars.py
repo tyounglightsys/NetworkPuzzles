@@ -40,7 +40,7 @@ match INSTALL_TYPE:
     case _:  # "android", "python"
         DATA_DIR = Path(__file__).parent
 if "NETWORKPUZZLES_DATA_DIR" in os.environ:
-    DATA_DIR = Path(os.getenv("NETWORKPUZZLES_DATA_DIR"))
+    DATA_DIR = Path(os.getenv("NETWORKPUZZLES_DATA_DIR", ""))
 
 PUZZLES_DIR = DATA_DIR / "resources/puzzles"
 
@@ -50,9 +50,9 @@ PUZZLES_DIR = DATA_DIR / "resources/puzzles"
 # Ref: https://kivy.org/doc/stable/api-kivy.app.html#kivy.app.App.user_data_dir
 match OS:
     case "win":
-        USER_DATA_DIR = Path(os.getenv("APPDATA")) / APP_TITLE
+        USER_DATA_DIR = Path(os.getenv("APPDATA", "")) / APP_TITLE
     case "android":
-        from android.storage import app_storage_path
+        from android.storage import app_storage_path  # pyright: ignore[reportMissingImports]
 
         USER_DATA_DIR = Path(app_storage_path())
     case "linux":
