@@ -99,9 +99,9 @@ jobs:
         id: release
         uses: release-drafter/release-drafter@v7
         with:
+          version: ${{ env.BASE }}
           tag: ${{ env.BASE }}
           name: v${{ env.BASE }}
-          header: "## What's Changed in v${{ env.BASE }}\n\n"
           commitish: ${{ github.sha }}
 
       # Pre-release versions only: changes since the last release of any kind.
@@ -111,10 +111,10 @@ jobs:
         uses: release-drafter/release-drafter@v7
         with:
           config-name: release-drafter-prerelease.yml
+          version: ${{ env.BASE }
           prerelease: true
           tag: ${{ env.VERSION }}
           name: v${{ env.VERSION }}
-          header: "## What's Changed in v${{ env.VERSION }}\n\n"
           commitish: ${{ github.sha }}
 
       - uses: actions/download-artifact@v8
