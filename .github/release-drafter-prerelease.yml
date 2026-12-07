@@ -2,4 +2,7 @@
 # including earlier pre-releases.
 include-pre-releases: true
 template: |
+  ## What's Changed in v$RESOLVED_VERSION
+
   $CHANGES
+  
