@@ -111,7 +111,7 @@ jobs:
         uses: release-drafter/release-drafter@v7
         with:
           config-name: release-drafter-prerelease.yml
-          version: ${{ env.BASE }
+          version: ${{ env.BASE }}
           prerelease: true
           tag: ${{ env.VERSION }}
           name: v${{ env.VERSION }}
