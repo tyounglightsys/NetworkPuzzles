@@ -64,7 +64,17 @@ jobs:
             -v "$HOME/.gradle-docker":/home/user/.gradle \
             -e APP_ANDROID_ACCEPT_SDK_LICENSE=1 \
             -e APP_ANDROID_NUMERIC_VERSION \
-            ghcr.io/kivy/buildozer:latest android debug
+            # ghcr.io/kivy/buildozer:latest android debug  # original command
+            --entrypoint bash \
+            ghcr.io/kivy/buildozer:latest -c '
+              set -e
+              SDK=/home/user/.buildozer/android/platform/android-sdk
+              # Workaround: buildozer picks build-tools 38.0.0-rc1 and requests it by the
+              # wrong name, so nothing is installed. Run once to download the SDK, install a
+              # stable build-tools, then build for real.
+              buildozer android debug || true
+              yes | "$SDK/tools/bin/sdkmanager" --sdk_root="$SDK" "build-tools;36.0.0"
+              buildozer android debug'
 
       - id: artifact-name
         run: echo "artifact=$(basename "$(ls bin/*.apk | head -n1)")" >> "$GITHUB_OUTPUT"
