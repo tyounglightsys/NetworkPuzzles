@@ -59,12 +59,13 @@ jobs:
         run: |
           mkdir -p ~/.gradle-docker/init.d
           cp .github/gradle/init.d/maven-central-mirror.gradle ~/.gradle-docker/init.d/
+          # Original command, instead of --entrypoint bash ... below
+          # ghcr.io/kivy/buildozer:latest android debug
           docker run --rm \
             -v "$PWD":/home/user/hostcwd \
             -v "$HOME/.gradle-docker":/home/user/.gradle \
             -e APP_ANDROID_ACCEPT_SDK_LICENSE=1 \
             -e APP_ANDROID_NUMERIC_VERSION \
-            # ghcr.io/kivy/buildozer:latest android debug  # original command
             --entrypoint bash \
             ghcr.io/kivy/buildozer:latest -c '
               set -e
