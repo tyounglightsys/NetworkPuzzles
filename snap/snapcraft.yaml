@@ -1,0 +1,77 @@
+name: network-puzzles
+title: Network Puzzles
+summary: Learn computer networking by solving puzzles
+description: |
+  Network Puzzles teaches network principles (IP addressing, routing, DHCP,
+  VPNs, firewalls) through interactive puzzles.
+adopt-info: network-puzzles         # version comes from __version__
+base: core24                        # Ubuntu 24.04 → Python 3.12, matches .python-version
+grade: stable
+confinement: strict
+license: GPL-3.0                    # TODO: confirm; there is no LICENSE file in the repo
+icon: snap/gui/network-puzzles.svg
+
+platforms:
+  amd64:
+  arm64:
+
+apps:
+  network-puzzles:                  # GUI: `network-puzzles` (app name = snap name)
+    command: bin/network-puzzles
+    command-chain: [bin/gpu-2404-wrapper]
+    plugs: [desktop, desktop-legacy, x11, wayland, opengl, audio-playback]
+  cli:                              # CLI: `network-puzzles.cli`
+    command: bin/python3 -m network_puzzles
+
+plugs:
+  gpu-2404:
+    interface: content
+    target: $SNAP/gpu-2404
+    default-provider: mesa-2404
+
+parts:
+  network-puzzles:
+    plugin: python
+    source: .
+    build-packages:
+      - python3-babel               # for scripts/compile-locales.py
+    stage-packages:
+      - xsel                        # Kivy clipboard (README "Prerequisites")
+      - libmtdev1                   # Kivy imports its mtdev input provider at startup
+      - libx11-6
+      - libxext6
+      - libxcursor1
+      - libxi6
+      - libxrandr2
+      - libxss1
+      - libxkbcommon0
+      - libwayland-client0
+      - libwayland-cursor0
+      - libwayland-egl1
+      - libasound2t64
+      - libpulse0
+    override-pull: |
+      craftctl default
+      craftctl set version="$(grep -oP '(?<=__version__ = ")[^"]+' src/network_puzzles/__init__.py)"
+    override-build: |
+      /usr/bin/python3 scripts/compile-locales.py
+      craftctl default
+
+  gpu-2404:
+    after: [network-puzzles]
+    source: https://github.com/canonical/gpu-snap.git
+    plugin: dump
+    override-prime: |
+      craftctl default
+      ${CRAFT_PART_SRC}/bin/gpu-2404-cleanup mesa-2404
+    prime:
+      - bin/gpu-2404-wrapper
+
+lint:
+  ignore:
+    - library:
+        - usr/lib/x86_64-linux-gnu/libasound*
+        - usr/lib/x86_64-linux-gnu/libmtdev*
+        - usr/lib/x86_64-linux-gnu/libpulse*
+        - usr/lib/x86_64-linux-gnu/libxkbcommon*
+        - usr/lib/x86_64-linux-gnu/libX*

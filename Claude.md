@@ -3,6 +3,7 @@
 - Run everything through `uv run` (e.g. `uv run ./scripts/run-tests.sh`). Never `pip install`.
 - Add deps with `uv add` / `uv add --dev`; commit `pyproject.toml` and `uv.lock` together.
 - Build tools (pyinstaller, buildozer) are in the `build` dependency group.
+- Snaps are built with snapcraft from `snap/snapcraft.yaml`, not with `uv`.
 
 ## Development
 - Do not edit, create, or delete files in this repo. Humans will make all project edits.

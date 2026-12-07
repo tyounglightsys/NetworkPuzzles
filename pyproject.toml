@@ -19,6 +19,9 @@ dependencies = [
 ]
 dynamic = ["readme", "version"]
 
+[project.scripts]
+network-puzzles = "network_puzzles.gui.main:main"
+
 [dependency-groups]
 dev = [
     "babel>=2.18.0",
@@ -60,3 +63,10 @@ extend-select = ["B", "C4", "G004", "LOG015", "SIM", "UP", "PLR1714"]
 [tool.setuptools.dynamic]
 readme = {file = ["README.md"], content-type = "text/plain"}
 version = {attr = "network_puzzles.__version__"}
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["network_puzzles*"]   # leaves out src/main.py
+
+[tool.setuptools.package-data]
+network_puzzles = ["gui/*.kv", "resources/**/*"]

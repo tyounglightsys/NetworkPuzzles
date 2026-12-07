@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Network Puzzles
+Comment=Learn networking by solving puzzles
+Exec=network-puzzles
+Icon=${SNAP}/meta/gui/network-puzzles.svg
+Categories=Education;Network;
+Terminal=false

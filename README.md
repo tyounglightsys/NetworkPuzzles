@@ -52,7 +52,7 @@ These commands work the same in bash and PowerShell:
 
 | Task | Command |
 |---|---|
-| Run the GUI app | `uv run python src/main.py` |
+| Run the GUI app | `uv run network-puzzles` |
 | Run the CLI app | `uv run python -m network_puzzles` |
 | Lint / format | `uv run ruff check` / `uv run ruff format` |
 
@@ -106,6 +106,21 @@ Builds normally happen in GitHub Actions, so most contributors can skip this.
 - **Still broken** — delete the `.venv` folder and run `uv sync`; it will be rebuilt.
 - **Using an editor (VS Code, etc.)** — point it at the interpreter in `.venv`
   (`.venv/bin/python` on Linux, `.venv\Scripts\python.exe` on Windows).
+
+### Build the snap (Linux)
+One-time setup (log out and back in afterwards, for the lxd group):
+```
+sudo snap install snapcraft --classic
+sudo snap install lxd && sudo lxd init --auto && sudo usermod -aG lxd "$USER"
+```
+Build, install and run:
+```
+uv run ./scripts/run-tests.sh
+snapcraft                                         # builds network-puzzles_<version>_amd64.snap
+sudo snap install --dangerous ./network-puzzles_*_amd64.snap
+network-puzzles                                   # GUI; also try the app-menu launcher
+network-puzzles.cli                               # CLI
+```
 
 ## Prerequisites
 
