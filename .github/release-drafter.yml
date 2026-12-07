@@ -2,6 +2,6 @@
 # Tag, name and heading are passed in by the workflow.
 include-pre-releases: false
 template: |
-  ## What's Changed in v$RESOLVED_VERSION
+  ## What's Changed
 
   $CHANGES

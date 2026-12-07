@@ -99,7 +99,6 @@ jobs:
         id: release
         uses: release-drafter/release-drafter@v7
         with:
-          version: ${{ env.BASE }}
           tag: ${{ env.BASE }}
           name: v${{ env.BASE }}
           commitish: ${{ github.sha }}
@@ -111,7 +110,6 @@ jobs:
         uses: release-drafter/release-drafter@v7
         with:
           config-name: release-drafter-prerelease.yml
-          version: ${{ env.VERSION }}
           prerelease: true
           tag: ${{ env.VERSION }}
           name: v${{ env.VERSION }}
